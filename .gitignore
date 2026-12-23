@@ -1,0 +1,44 @@
+# Local configuration and signing
+.env
+.env.*
+*.env
+*.env.*
+*.jks
+*.keystore
+*.pem
+*.p12
+*.key
+key.properties
+local.properties
+
+# Runtime data and generated output
+*.log
+*.log.*
+logs/
+*.sqlite*
+*.db
+*.db-*
+build/
+*.apk
+*.aab
+coverage/
+.venv/
+__pycache__/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local instructions, prompts and development records
+AGENTS.md
+.codex/
+.agents/
+.docs/
+[Pp]rompts/
+*[Pp]rompt*.md
+*[Pp]rompt*.txt
+/docs/PROGRESS.md
+/docs/IMPLEMENTATION_PLAN.md
+/docs/REQUIREMENTS.md
+/docs/DECISIONS.md
+/infrastructure/README.md

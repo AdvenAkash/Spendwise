@@ -1,0 +1,265 @@
+import 'package:drift/native.dart';
+import 'package:spendwise/core/database/database.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/app/app.dart';
+import 'package:spendwise/features/settings/domain/settings.dart';
+import 'package:spendwise/features/settings/presentation/providers.dart';
+
+class TestSettings implements SettingsRepository {
+  TestSettings({this.fail = false});
+  bool fail;
+  final changes = StreamController<Settings>.broadcast();
+  Appearance appearance = Appearance.system;
+  @override
+  Stream<Settings> watch() async* {
+    if (fail) throw StateError('private details');
+    yield (appearance: appearance, currency: 'INR', locale: 'en-IN');
+    yield* changes.stream;
+  }
+
+  @override
+  Future<void> setAppearance(Appearance value) async {
+    appearance = value;
+    changes.add((appearance: value, currency: 'INR', locale: 'en-IN'));
+  }
+}
+
+void main() {
+  Future<void> finish(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  }
+
+  Future<void> start(WidgetTester tester, TestSettings settings) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWith((ref) {
+            final db = AppDatabase(NativeDatabase.memory());
+            ref.onDispose(db.close);
+            return db;
+          }),
+          repositoryProvider.overrideWith((ref) {
+            ref.onDispose(settings.changes.close);
+            return settings;
+          }),
+        ],
+        child: const Spendwise(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('sync is opt-in and validates credentials locally', (
+    tester,
+  ) async {
+    await start(tester, TestSettings());
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Cloud sync'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cloud sync'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign in and sync'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign in and sync'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid email'), findsOneWidget);
+    expect(find.text('Use 12–128 characters'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('home actions have labels and Android touch targets', (
+    tester,
+  ) async {
+    await start(tester, TestSettings());
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await finish(tester);
+  });
+  testWidgets('all destinations and appearance modes', (tester) async {
+    final repository = TestSettings();
+    await start(tester, repository);
+    expect(find.text('No accounts yet'), findsOneWidget);
+    for (final label in [
+      'View all',
+      'Analytics',
+      'Settings',
+      'Dark',
+      'Light',
+      'System',
+      'Home',
+    ]) {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      if (label == 'View all') {
+        expect(find.textContaining('date order'), findsOneWidget);
+      }
+      if (label == 'Analytics') {
+        expect(find.text('No trends yet'), findsOneWidget);
+      }
+      if (['Dark', 'Light', 'System'].contains(label)) {
+        expect(repository.appearance.name, label.toLowerCase());
+        expect(
+          Theme.of(tester.element(find.byType(NavigationBar))).brightness,
+          label == 'Dark' ? Brightness.dark : Brightness.light,
+        );
+      }
+    }
+    expect(find.text('No accounts yet'), findsOneWidget);
+    await finish(tester);
+  });
+  testWidgets('account stays anchored across keyboard and category changes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester, TestSettings());
+    await tester.tap(find.text('Add account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Wallet');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('New transaction'));
+    await tester.pumpAndSettle();
+    final account = find.byType(DropdownButtonFormField<String>);
+    final initial = tester.getRect(account);
+    final accountWidget = tester.widget(account);
+    for (final inset in [160.0, 330.0, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(account), initial);
+      expect(identical(accountWidget, tester.widget(account)), isTrue);
+      expect(initial.bottom, lessThan(tester.getTopLeft(find.text('Save')).dy));
+      expect(account.hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.text('All categories'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(account), initial);
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wallet').last);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(account), initial);
+    await finish(tester);
+  });
+
+  testWidgets('create account, quick expense, delete and undo', (tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester, TestSettings());
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder.first);
+      await tester.pumpAndSettle();
+      await tester.tap(finder.first);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Add account'));
+    await tester.enterText(find.byType(TextFormField).first, 'Cash box');
+    await tester.enterText(find.byType(TextFormField).last, '500');
+    await tap(find.text('Save'));
+    expect(find.text('₹500.00'), findsOneWidget);
+    await tap(find.byTooltip('New transaction'));
+    await tester.enterText(find.byType(TextFormField).first, '125.25');
+    await tap(find.text('Food and Dining'));
+    await tap(find.text('Save'));
+    expect(find.text('₹374.75'), findsOneWidget);
+    await tap(find.byTooltip('Transaction actions'));
+    await tap(find.text('Delete'));
+    expect(find.text('₹500.00'), findsOneWidget);
+    await tap(find.text('Undo'));
+    expect(find.text('₹374.75'), findsOneWidget);
+    await tap(find.text('Analytics').last);
+    expect(find.text('Net cash flow'), findsOneWidget);
+    expect(find.text('−₹125.25'), findsOneWidget);
+    await tap(find.text('Food and Dining').last);
+    expect(find.byTooltip('Transaction actions'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(find.text('Weekly'));
+    await tap(find.text('Balance'));
+    expect(find.text('Closing balance'), findsOneWidget);
+    await tap(find.text('This month'));
+    await tap(find.text('Today'));
+    expect(find.text('Today'), findsOneWidget);
+    await finish(tester);
+  });
+  testWidgets('monthly budget, recurring form and report destinations', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 960);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester, TestSettings());
+    Future<void> tap(String label) async {
+      final target = find.text(label).last;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Add account');
+    await tester.enterText(find.byType(TextFormField).first, 'Wallet');
+    await tap('Save');
+    await tap('Budgets');
+    await tap('Add budget');
+    await tester.enterText(find.byType(TextFormField).first, '100');
+    await tap('Save');
+    expect(find.text('0% · NORMAL'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap('Recurring');
+    await tap('Add rule');
+    await tester.enterText(find.byType(TextFormField).first, '80');
+    await tap('Category');
+    await tap('Food and Dining');
+    await tap('Save');
+    await tap('Confirm & record');
+    expect(find.text('Confirm & record'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('80% · WARNING'), findsOneWidget);
+    await tap('Settings');
+    await tap('Reports & import');
+    expect(find.textContaining('Preview · 1'), findsOneWidget);
+    await tap('PDF');
+    await tap('Import CSV');
+    expect(find.text('Choose CSV'), findsOneWidget);
+    await finish(tester);
+  });
+  testWidgets('storage errors are private and retry recovers', (tester) async {
+    final repository = TestSettings(fail: true);
+    await start(tester, repository);
+    expect(find.textContaining('private details'), findsNothing);
+    repository.fail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('No accounts yet'), findsOneWidget);
+    await finish(tester);
+  });
+  testWidgets('narrow display and double text scale', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester, TestSettings());
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Appearance'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+}

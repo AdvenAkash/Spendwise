@@ -1,0 +1,62 @@
+<p align="center">
+  <img src="docs/spendwise.svg" width="88" alt="Spendwise logo">
+</p>
+
+<h1 align="center">Spendwise</h1>
+
+<p align="center">
+  <strong>Track today's expenses. See where the month is going.</strong><br>
+  A personal finance app for Android that works offline from the first launch.
+</p>
+
+<p align="center">
+  <a href="QUICKSTART.md"><strong>Quick start</strong></a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="docs/API.md">API &amp; CSV</a> ·
+  <a href="docs/RELEASE.md">Android builds</a>
+</p>
+
+---
+
+## A day with Spendwise
+
+**On the way to work** · Tap **+** to record coffee against your wallet. Move money between accounts without counting a transfer as spending.
+
+**After lunch** · Open **Analytics** and tap a category to see the purchases behind its total. Switch the balance trend to a single account or compare spending across periods.
+
+**In the evening** · Choose up to three daily reminders to catch purchases you missed. Check your monthly budget and review upcoming recurring payments.
+
+| What you want to do | Where to go |
+| --- | --- |
+| Check balances and monthly cash flow | Home |
+| Find a payment, correct an entry or undo a deletion | History |
+| Set spending limits and review recurring items | Budgets and Recurring |
+| Preview a CSV import or share a CSV, Excel or PDF report | Settings → Reports & import |
+| Change the theme, hide balances or customize notifications | Settings |
+
+## Run on Android
+
+With Flutter 3.44.4, JDK 21 and Android SDK 36 installed, connect an Android device or start an emulator. From the repository root, run
+
+```sh
+cd mobile
+flutter pub get --enforce-lockfile
+flutter run
+```
+
+Choose the Android device if prompted. [The quick start](QUICKSTART.md) covers USB setup, your first transaction, tests and optional sync.
+
+## Where your data lives
+
+Spendwise saves entries to SQLite on your device. You can use the app without signing in, creating an environment file or running a server. Amounts use integer minor units so calculations stay precise.
+
+**Sync is optional.** Linking a ledger sends its existing entries to the configured server. The default release runs offline. Balance hiding only changes the display. Local databases and exported files are unencrypted, so handle exports carefully.
+
+## Inside the repository
+
+| Directory | Contents |
+| --- | --- |
+| [mobile](mobile/README.md) | Flutter, Riverpod, GoRouter and Drift · [SQLite schema](docs/DATABASE.md) |
+| [backend](backend/README.md) | Optional FastAPI service, PostgreSQL and Alembic migrations |
+| [scripts](scripts/) | Local checks, backend setup and Android release verification |
+| [workflows](.github/workflows/) | GitHub Actions checks for Android and the API |

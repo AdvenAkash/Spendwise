@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>Spendwise</title>
+  <rect width="108" height="108" rx="24" fill="#4F46E5"/>
+  <path fill="#FFFFFF" d="M76,29H45a15,15 0,0 0,0 30h18a5,5 0,1 1,0 10H42L32,79h31a15,15 0,0 0,0 -30H45a5,5 0,1 1,0 -10h21z"/>
+  <path fill="#A7F3D0" d="M69,39l10,-10v10zM39,69L29,79V69z"/>
+</svg>

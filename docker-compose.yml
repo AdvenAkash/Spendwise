@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment: &database
+      POSTGRES_USER: ${POSTGRES_USER:-spendwise}
+      POSTGRES_DB: ${POSTGRES_DB:-spendwise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Provide a database password}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      <<: *database
+      JWT_SECRET: ${JWT_SECRET:?Provide a signing secret}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:
