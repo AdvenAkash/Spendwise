@@ -10,6 +10,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/AdvenAkash/Spendwise/releases/latest/download/Spendwise-Release-universal.apk"><img src="https://img.shields.io/badge/Download_APK-4F46E5?style=for-the-badge&amp;logo=android&amp;logoColor=white" height="44" alt="Download APK for Android"></a>
+  <br>
+  <sub>Android 7.0+ · Universal APK · <a href="https://github.com/AdvenAkash/Spendwise/releases">All releases</a></sub>
+</p>
+
+<p align="center">
   <a href="QUICKSTART.md"><strong>Quick start</strong></a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="docs/API.md">API &amp; CSV</a> ·
