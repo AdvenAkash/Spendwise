@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:drift/native.dart';
 import 'package:spendwise/core/database/database.dart';
 import 'dart:async';
@@ -81,6 +82,12 @@ void main() {
     tester,
   ) async {
     await start(tester, TestSettings());
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly Summary'), findsOneWidget);
+    expect(find.text('N/A'), findsOneWidget);
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await finish(tester);
@@ -169,17 +176,40 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Cash box');
     await tester.enterText(find.byType(TextFormField).last, '500');
     await tap(find.text('Save'));
-    expect(find.text('₹500.00'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsOneWidget);
     await tap(find.byTooltip('New transaction'));
     await tester.enterText(find.byType(TextFormField).first, '125.25');
     await tap(find.text('Food and Dining'));
     await tap(find.text('Save'));
-    expect(find.text('₹374.75'), findsOneWidget);
+    expect(find.text('−₹125.25'), findsOneWidget);
+    expect(find.text('+₹125.25'), findsOneWidget);
+    await tap(find.byTooltip('Hide amounts'));
+    expect(find.text('−₹125.25'), findsNothing);
+    expect(find.text('+₹125.25'), findsNothing);
+    await tap(find.byTooltip('Show amounts'));
+    await tap(find.byTooltip('Next month'));
+    expect(find.text('No transactions yet'), findsOneWidget);
+    expect(find.text('−₹125.25'), findsOneWidget);
+    await tap(find.byIcon(Icons.expand_more));
+    await tap(find.byTooltip('Previous year'));
+    await tap(find.text('Jan'));
+    expect(find.text('No transactions yet'), findsOneWidget);
+    await tap(find.byIcon(Icons.expand_more));
+    await tap(find.byTooltip('Next year'));
+    final next = DateTime.now().toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
+    await tap(
+      find.text(
+        DateFormat.MMM('en-IN').format(DateTime(next.year, next.month + 1)),
+      ),
+    );
+    await tap(find.byTooltip('Previous month'));
     await tap(find.byTooltip('Transaction actions'));
     await tap(find.text('Delete'));
-    expect(find.text('₹500.00'), findsOneWidget);
+    expect(find.text('No transactions yet'), findsOneWidget);
     await tap(find.text('Undo'));
-    expect(find.text('₹374.75'), findsOneWidget);
+    expect(find.text('−₹125.25'), findsOneWidget);
     await tap(find.text('Analytics').last);
     expect(find.text('Net cash flow'), findsOneWidget);
     expect(find.text('−₹125.25'), findsOneWidget);

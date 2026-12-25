@@ -11,13 +11,19 @@ class ExpenseReminderService {
 
   Future<ExpenseSchedule> read() async {
     final row = await db.select(db.expenseReminders).getSingleOrNull();
-    if (row == null) return ExpenseSchedule.defaults;
+    if (row == null) {
+      _applied ??= 'off';
+      return ExpenseSchedule.defaults;
+    }
     return ExpenseSchedule(row.enabled, row.minutes.split(',').map(int.parse));
   }
 
+  String _key(ExpenseSchedule plan, tz.Location zone) =>
+      plan.enabled ? '${zone.name}/${plan.minutes.join(",")}' : 'off';
+
   Future<void> restore(ExpenseSchedule plan, tz.Location zone) async {
-    final key = '${zone.name}/${plan.minutes.join(",")}';
-    if (plan.enabled && _applied != key) {
+    final key = _key(plan, zone);
+    if (_applied != key) {
       await alerts.expenseReminders(plan, zone);
       _applied = key;
     }
@@ -37,7 +43,7 @@ class ExpenseReminderService {
               minutes: plan.minutes.join(','),
             ),
           );
-      _applied = plan.enabled ? '${zone.name}/${plan.minutes.join(",")}' : null;
+      _applied = _key(plan, zone);
     } catch (_) {
       _applied = null;
       try {

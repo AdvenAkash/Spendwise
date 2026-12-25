@@ -16,6 +16,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 class _Notifications extends Fake implements FlutterLocalNotificationsPlugin {
   final pending = <int, tz.TZDateTime>{};
+  int scheduled = 0;
   bool failOnce = false;
   @override
   Future<bool?> initialize(
@@ -46,6 +47,7 @@ class _Notifications extends Fake implements FlutterLocalNotificationsPlugin {
       failOnce = false;
       throw StateError('failed');
     }
+    scheduled++;
     pending[id] = scheduledDate;
   }
 }
@@ -109,6 +111,11 @@ void main() {
       expect(alerts.requests, 2);
       expect(pending.keys, [9]);
       expect((await service.read()).minutes, [700]);
+      // A previous release could leave an Android alarm after disabling.
+      pending[-100] = tz.TZDateTime.now(zone);
+      final restarted = ExpenseReminderService(db, alerts);
+      await restarted.restore(await restarted.read(), zone);
+      expect(pending.keys, [9]);
     },
   );
   test(
@@ -134,42 +141,62 @@ void main() {
       expect(alerts.notifications.pending.values.single.hour, 10);
     },
   );
-  testWidgets('enable two reminders, add a third time and save', (
-    tester,
-  ) async {
-    final db = AppDatabase(NativeDatabase.memory());
-    final alerts = _Alerts();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          databaseProvider.overrideWithValue(db),
-          alertsProvider.overrideWithValue(alerts),
-        ],
-        child: MaterialApp(home: Scaffold(body: ReminderTile(tz.UTC))),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Off'), findsOneWidget);
-    await tester.tap(find.text('Expense reminders'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(SwitchListTile));
-    await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.schedule), findsNWidgets(2));
-    await tester.tap(find.text('Add time'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    expect(find.text('Add time'), findsNothing);
-    await tester.tap(find.text('Save'));
-    await tester.pumpAndSettle();
-    expect(alerts.notifications.pending, hasLength(3));
-    expect((await ExpenseReminderService(db, alerts).read()).minutes, [
-      540,
-      780,
-      1200,
-    ]);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(Duration.zero);
-    await db.close();
-  });
+  testWidgets(
+    'add, remove and disable reminders without restoring stale times',
+    (tester) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final alerts = _Alerts();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            alertsProvider.overrideWithValue(alerts),
+          ],
+          child: MaterialApp(
+            home: Scaffold(body: ReminderTile(tz.getLocation('Asia/Kolkata'))),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      await tester.tap(find.text('Expense reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.schedule), findsNWidgets(2));
+      await tester.tap(find.text('Add time'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add time'), findsNothing);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(alerts.notifications.pending, hasLength(3));
+      expect((await ExpenseReminderService(db, alerts).read()).minutes, [
+        540,
+        780,
+        1200,
+      ]);
+      await tester.tap(find.text('Expense reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.remove_circle_outline).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(alerts.notifications.pending, hasLength(2));
+      final beforeDisable = alerts.notifications.scheduled;
+      await tester.tap(find.text('Expense reminders'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Off'), findsOneWidget);
+      expect(alerts.notifications.pending, isEmpty);
+      expect(alerts.notifications.scheduled, beforeDisable);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+      await db.close();
+    },
+  );
 }

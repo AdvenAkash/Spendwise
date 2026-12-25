@@ -17,11 +17,14 @@ final expenseScheduleProvider = FutureProvider(
   retry: (_, _) => null,
 );
 final expenseReminderMonitor = FutureProvider<void>((ref) async {
-  final plan = ref.watch(expenseScheduleProvider).value;
+  // Riverpod retains the previous value while reloading after Save.
+  final schedule = ref.watch(expenseScheduleProvider);
+  if (schedule.isLoading || schedule.hasError) return;
+  final plan = schedule.requireValue;
   final zone = ref.watch(
     bookProvider(null).select((state) => state.value?.zone),
   );
-  if (plan != null && zone != null && plan.enabled) {
+  if (zone != null) {
     await ref.watch(reminderStoreProvider).restore(plan, zone);
   }
 }, retry: (_, _) => null);
