@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AdvenAkash/Spendwise/releases/download/v0.1.1/Spendwise-Release-universal.apk"><img src="https://img.shields.io/badge/Download_APK-4F46E5?style=for-the-badge&amp;logo=android&amp;logoColor=white" height="44" alt="Download APK for Android"></a>
+  <a href="https://github.com/AdvenAkash/Spendwise/releases/latest/download/Spendwise-Release-universal.apk"><img src="https://img.shields.io/badge/Download_APK-4F46E5?style=for-the-badge&amp;logo=android&amp;logoColor=white" height="44" alt="Download APK for Android"></a>
   <br>
-  <sub>v0.1.1 pre-release · Android 7.0+ · Universal APK · <a href="https://github.com/AdvenAkash/Spendwise/releases">All releases</a></sub>
+  <sub>Latest stable release · Android 7.0+ · Universal APK · <a href="https://github.com/AdvenAkash/Spendwise/releases">All releases</a></sub>
 </p>
 
 <p align="center">
