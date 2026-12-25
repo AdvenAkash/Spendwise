@@ -1,3 +1,4 @@
+import 'package:spendwise/features/updates/releases.dart';
 import 'package:intl/intl.dart';
 import 'package:drift/native.dart';
 import 'package:spendwise/core/database/database.dart';
@@ -36,6 +37,13 @@ void main() {
   }
 
   Future<void> start(WidgetTester tester, TestSettings settings) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      UpdateService.channel,
+      (call) async => {
+        'version': '0.1.2',
+        'last': DateTime.now().toUtc().toIso8601String(),
+      },
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

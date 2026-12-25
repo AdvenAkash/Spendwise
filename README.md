@@ -66,3 +66,7 @@ Spendwise saves entries to SQLite on your device. You can use the app without si
 | [backend](backend/README.md) | Optional FastAPI service, PostgreSQL and Alembic migrations |
 | [scripts](scripts/) | Local checks, backend setup and Android release verification |
 | [workflows](.github/workflows/) | GitHub Actions checks for Android and the API |
+
+## App updates
+
+From version 0.1.2, Spendwise checks public GitHub releases when you open or resume the app, including pre-releases. You can also use **Settings → Check for updates**. The request sends no ledger data or sign-in credentials. GitHub receives standard connection details such as your IP address. Tracking expenses works offline. **Update now** opens the APK download in your browser. Open the downloaded file to approve the update without uninstalling Spendwise.

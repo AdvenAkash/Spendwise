@@ -1,3 +1,4 @@
+import '../../updates/update_view.dart';
 import '../../ledger/presentation/manage.dart';
 import '../../ledger/presentation/providers.dart'
     show bookProvider, ledgerProvider;
@@ -134,6 +135,7 @@ class SettingsView extends ConsumerWidget {
                 ),
                 onTap: () => context.push('/sync'),
               ),
+              const UpdateTile(),
               const Divider(),
               Text('On this device', style: style),
               const SizedBox(height: 8),

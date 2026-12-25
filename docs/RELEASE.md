@@ -35,3 +35,9 @@ Confirm the package ID is app.spendwise.spendwise.qa with aapt before installing
 Confirm the final package ID, version code, launcher branding, signing custody and privacy disclosures. Exercise installs and upgrades on the target Android versions using test data. Confirm export recovery before any installation changes on a device containing real data. Test the signed bundle on an internal track before public rollout. No store upload is part of these scripts.
 
 The application uses sandboxed local SQLite storage. Balance hiding is a display preference. It does not encrypt the database or exported files. Tokens use platform secure storage. Release builds restrict cloud transport to HTTPS. Server production mode disables OpenAPI and documentation routes and sets no-store, nosniff and HSTS on HTTPS responses. Production deployment still needs trusted TLS termination, backups, shared throttling, retention and monitoring.
+
+## In-app update checks
+
+Starting with 0.1.2+4, increment both the Android version code and the three-part version name for every release. Tag the matching commit vX.Y.Z. Upload the signed universal APK as Spendwise-Release-universal.apk and include concise plain-text notes. Use the same signing key. GitHub pre-releases with numeric tags are offered to everyone and labeled in the prompt. Use drafts for unpublished testing.
+
+The app checks GitHub on launch or resume after 24 hours since a successful lookup. A manual check in Settings bypasses the daily limit, three-day reminder delay and skipped version. The app compares the highest eligible version among the first 100 releases to Android's installed version name. Update now opens the tagged asset in the browser. Users approve installation in Android. No update is installed silently.

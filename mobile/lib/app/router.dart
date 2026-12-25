@@ -1,3 +1,4 @@
+import '../features/updates/update_view.dart';
 import '../features/transactions/presentation/entry.dart';
 import '../features/transactions/presentation/history.dart';
 import 'package:flutter/material.dart';
@@ -27,23 +28,25 @@ final routerProvider = Provider((ref) {
           final compact =
               MediaQuery.sizeOf(context).width < 380 ||
               MediaQuery.textScalerOf(context).scale(12) > 14;
-          return Scaffold(
-            floatingActionButton: index < 2 ? const NewEntry() : null,
-            body: SafeArea(child: child),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: index,
-              labelBehavior: compact
-                  ? NavigationDestinationLabelBehavior.alwaysHide
-                  : NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (i) => context.go(_tabs[i].$1),
-              destinations: [
-                for (final tab in _tabs)
-                  NavigationDestination(
-                    icon: Icon(tab.$3),
-                    label: tab.$2,
-                    tooltip: tab.$2,
-                  ),
-              ],
+          return UpdateMonitor(
+            child: Scaffold(
+              floatingActionButton: index < 2 ? const NewEntry() : null,
+              body: SafeArea(child: child),
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: index,
+                labelBehavior: compact
+                    ? NavigationDestinationLabelBehavior.alwaysHide
+                    : NavigationDestinationLabelBehavior.alwaysShow,
+                onDestinationSelected: (i) => context.go(_tabs[i].$1),
+                destinations: [
+                  for (final tab in _tabs)
+                    NavigationDestination(
+                      icon: Icon(tab.$3),
+                      label: tab.$2,
+                      tooltip: tab.$2,
+                    ),
+                ],
+              ),
             ),
           );
         },
