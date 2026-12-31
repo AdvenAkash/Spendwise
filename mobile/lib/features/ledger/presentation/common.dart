@@ -110,25 +110,153 @@ Widget pick<T>(
   T? value,
   Map<T, String> items,
   ValueChanged<T> change,
-) => DropdownButtonFormField<T>(
-  key: ValueKey((label, value)),
-  initialValue: value,
-  isExpanded: true,
-  decoration: InputDecoration(
-    labelText: label,
-    border: const OutlineInputBorder(),
-  ),
-  items: [
-    for (final e in items.entries)
-      DropdownMenuItem(
-        value: e.key,
-        child: Text(e.value, overflow: TextOverflow.ellipsis),
+) => Builder(
+  key: ValueKey('picker:$label'),
+  builder: (context) {
+    final selected = items[value];
+    final enabled = items.isNotEmpty;
+    Future<void> open() async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      final choice = await showModalBottomSheet<T>(
+        context: context,
+        useRootNavigator: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (_) => _Choices(label, value, items),
+      );
+      if (context.mounted && choice != null && choice != value) change(choice);
+    }
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      value: selected ?? 'Choose $label',
+      onTap: enabled ? open : null,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: enabled ? open : null,
+        borderRadius: BorderRadius.circular(12),
+        child: InputDecorator(
+          isEmpty: selected == null,
+          decoration: InputDecoration(
+            enabled: enabled,
+            labelText: label,
+            suffixIcon: const Icon(Icons.expand_more_rounded),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Text(
+            selected ?? '',
+            style: Theme.of(context).textTheme.bodyLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ),
-  ],
-  onChanged: (v) {
-    if (v != null) change(v);
+    );
   },
 );
+
+class _Choices<T> extends StatefulWidget {
+  const _Choices(this.label, this.value, this.items);
+  final String label;
+  final T? value;
+  final Map<T, String> items;
+  @override
+  State<_Choices<T>> createState() => _ChoicesState<T>();
+}
+
+class _ChoicesState<T> extends State<_Choices<T>> {
+  String query = '';
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final entries = widget.items.entries
+        .where((e) => e.value.toLowerCase().contains(query))
+        .toList();
+    final search = widget.items.length > 7;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: search ? MediaQuery.viewInsetsOf(context).bottom : 0,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .72,
+          ),
+          child: Column(
+            mainAxisSize: search ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        widget.label,
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              if (search)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  child: TextField(
+                    onChanged: (text) =>
+                        setState(() => query = text.trim().toLowerCase()),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Search options',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                  itemCount: entries.isEmpty ? 1 : entries.length,
+                  itemBuilder: (context, i) {
+                    if (entries.isEmpty) {
+                      return const ListTile(title: Text('No matching options'));
+                    }
+                    final e = entries[i];
+                    final selected = e.key == widget.value;
+                    return ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      selected: selected,
+                      selectedTileColor: colors.primaryContainer,
+                      selectedColor: colors.onPrimaryContainer,
+                      title: Text(e.value),
+                      trailing: selected
+                          ? const Icon(Icons.check_rounded)
+                          : null,
+                      onTap: () => Navigator.pop(context, e.key),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 int minor(String text, Currency currency) {
   try {
     return Money.parse(text.trim(), currency).minor;

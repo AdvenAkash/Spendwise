@@ -66,7 +66,7 @@ void main() {
     expect(find.text('Test entry 10000'), findsOneWidget);
     await tester.tap(find.byTooltip('New transaction'));
     await tester.pumpAndSettle();
-    final account = find.byType(DropdownButtonFormField<String>);
+    final account = find.byKey(const ValueKey('picker:Account'));
     final bounds = tester.getRect(account);
     for (final height in [110.0, 220.0, 330.0, 0.0]) {
       tester.view.viewInsets = FakeViewPadding(bottom: height);

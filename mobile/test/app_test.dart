@@ -146,7 +146,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('New transaction'));
     await tester.pumpAndSettle();
-    final account = find.byType(DropdownButtonFormField<String>);
+    final account = find.byKey(const ValueKey('picker:Account'));
     final initial = tester.getRect(account);
     final accountWidget = tester.widget(account);
     for (final inset in [160.0, 330.0, 0.0]) {
