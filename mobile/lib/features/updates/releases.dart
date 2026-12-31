@@ -1,3 +1,7 @@
+import 'dart:io';
+import 'package:cryptography/cryptography.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 
@@ -15,8 +19,8 @@ int compareVersions(String left, String right) {
 }
 
 class Release {
-  const Release(this.tag, this.notes, this.preview);
-  final String tag, notes;
+  const Release(this.tag, this.notes, this.preview, [this.digest = '']);
+  final String tag, notes, digest;
   final bool preview;
 
   static Release? newest(List<dynamic> data) {
@@ -41,6 +45,9 @@ class Release {
           tag,
           (item['body'] as String? ?? '').trim(),
           item['prerelease'] == true,
+          assets.firstWhere((a) => a is Map && a['name'] == assetName)['digest']
+                  as String? ??
+              '',
         );
       }
     }
@@ -54,7 +61,58 @@ class UpdateService {
       (await channel.invokeMapMethod<String, dynamic>('read'))!;
   Future<void> save(Map<String, String> values) =>
       channel.invokeMethod<void>('save', values);
-  Future<void> open(String tag) => channel.invokeMethod<void>('open', tag);
+  Future<void> open(Release release) async {
+    if (!_version.hasMatch(release.tag) ||
+        !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(release.digest)) {
+      throw const FormatException('Missing digest');
+    }
+    final file = File(
+      '${(await getTemporaryDirectory()).path}/spendwise-update.apk',
+    );
+    final client = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
+    try {
+      final token = CancelToken();
+      await client.download(
+        'https://github.com/AdvenAkash/Spendwise/releases/download/${release.tag}/$assetName',
+        file.path,
+        cancelToken: token,
+        onReceiveProgress: (n, total) {
+          if (n > 150000000 || total > 150000000) token.cancel();
+        },
+      );
+      final sink = Sha256().newHashSink();
+      await for (final chunk in file.openRead()) {
+        sink.add(chunk);
+      }
+      sink.close();
+      final hash = await sink.hash();
+      final digest = hash.bytes
+          .map((b) => b.toRadixString(16).padLeft(2, '0'))
+          .join();
+      if ('sha256:$digest' != release.digest ||
+          await channel.invokeMethod<bool>(
+                'verify',
+                release.tag.replaceFirst('v', ''),
+              ) !=
+              true) {
+        throw const FormatException('Verification failed');
+      }
+      await FilePicker.saveFile(
+        fileName: assetName,
+        mimeType: 'application/vnd.android.package-archive',
+        bytes: await file.readAsBytes(),
+      );
+    } finally {
+      client.close(force: true);
+      if (await file.exists()) await file.delete();
+    }
+  }
+
   Future<Release> fetch() async {
     const limit = Duration(seconds: 6);
     final client = Dio(

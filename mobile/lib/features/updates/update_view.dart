@@ -48,9 +48,19 @@ class _Checking extends Notifier<bool> {
       error = 'Could not save your update preference.';
       switch (choice) {
         case _Choice.download:
-          error =
-              'Could not open the download. Check your browser and try again.';
-          await service.open(release.tag);
+          error = 'Update download or verification failed. Try again later.';
+          final progress = context.mounted
+              ? ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Downloading and verifying the update…'),
+                  ),
+                )
+              : null;
+          try {
+            await service.open(release);
+          } finally {
+            progress?.close();
+          }
         case _Choice.skip:
           await service.save({'skip': release.tag});
         case _Choice.later:
@@ -154,7 +164,7 @@ class _UpdateDialog extends StatelessWidget {
           ],
           const SizedBox(height: 16),
           const Text(
-            'Download the APK from GitHub, then open it to approve installation.',
+            'Save the verified APK, then open it to approve installation.',
           ),
         ],
       ),

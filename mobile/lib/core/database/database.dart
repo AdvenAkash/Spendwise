@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -5,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'cipher.dart';
 import 'defaults.dart';
 import 'sync_schema.dart';
 part 'database.g.dart';
@@ -16,8 +18,12 @@ class AppDatabase extends _$AppDatabase {
   factory AppDatabase.local() => AppDatabase(
     LazyDatabase(() async {
       final directory = await getApplicationSupportDirectory();
+      final file = File('${directory.path}/spendwise.sqlite');
+      final key = await ledgerKey();
+      await Isolate.run(() => migrateLedger(file.path, key));
       return NativeDatabase.createInBackground(
-        File('${directory.path}/spendwise.sqlite'),
+        file,
+        setup: (db) => unlockLedger(db, key),
       );
     }),
   );
@@ -55,21 +61,31 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) async {
-      await m.createAll();
-      final id = const Uuid().v4();
+    onCreate: (m) => transaction(() async {
+      // Earlier builds could stop before Drift recorded the schema version.
+      final existing = await customSelect(
+        "SELECT name FROM sqlite_master WHERE type IN ('table','index')",
+      ).map((row) => row.read<String>('name')).get();
+      for (final entity in allSchemaEntities) {
+        if (!existing.contains(entity.entityName)) await m.create(entity);
+      }
+      final owner = await select(profiles).getSingleOrNull();
+      final id = owner?.id ?? const Uuid().v4();
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      if (owner == null) {
+        await customStatement(
+          'INSERT INTO profiles(id,created_at,updated_at) VALUES(?,?,?)',
+          [id, now, now],
+        );
+      }
       await customStatement(
-        'INSERT INTO profiles(id,created_at,updated_at) VALUES(?,?,?)',
-        [id, now, now],
-      );
-      await customStatement(
-        'INSERT INTO preferences(singleton,profile_id) VALUES(1,?)',
+        'INSERT OR IGNORE INTO preferences(singleton,profile_id) VALUES(1,?)',
         [id],
       );
       await _seed();
       await createSyncSchema(this);
-    },
+      await customStatement('PRAGMA user_version=$schemaVersion');
+    }),
     onUpgrade: (m, from, to) async {
       if (from < 1 || from > 4 || to != 5) {
         throw StateError('Unsupported database version');

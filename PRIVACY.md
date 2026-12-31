@@ -1,0 +1,25 @@
+# Spendwise privacy policy
+
+This describes the Android build with Settings → Privacy & backup. The published v0.1.3 release uses ordinary SQLite, has no app lock or encrypted backup, and opens update links in a browser.
+
+## What stays on your device
+
+Spendwise stores the accounts, entries, categories, notes, tags, budgets, recurring rules and preferences you enter. The default app works offline without registration. There are no advertising or analytics integrations in the app. The project maintainers do not receive your ledger through ordinary offline use.
+
+The privacy build uses SQLCipher for the local ledger. A randomly generated database key is protected by Android secure storage. Existing databases are converted on first open. The app cannot recover the device key after you clear its data. Device compromise, an unlocked session, or copying an export can expose information.
+
+App lock asks Android to verify your identity. Anyone authorized to unlock your device may also unlock Spendwise. Spendwise does not receive biometric templates or your device PIN. Screen protection reduces capture on supported devices. Notifications may appear on the lock screen.
+
+## Network requests
+
+On launch or resume, Spendwise checks public GitHub releases unless a successful check occurred in the last 24 hours. You can also check manually. GitHub and its delivery providers receive network metadata including your IP address. The update request contains no financial records or sign-in credentials. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+Only builds with a configured sync endpoint can link a cloud account. Linking sends account information and financial records to that service. Its operator controls server storage, retention and deletion. Signing out stops synchronization and retains the local ledger.
+
+## Exports, backups and deletion
+
+You choose where to save or share files. CSV, spreadsheet and PDF reports are unencrypted. Other apps, storage providers and recipients may retain copies. Each encrypted backup has a separate recovery key. Keep the key in a password manager apart from the file. Clipboard and keyboard services may see text you copy or paste.
+
+Spendwise retains records on your device until removed. Deleting a transaction can retain a record for sync and undo. Backups may contain those records. Android app backup is disabled in the manifest. Clearing app storage or uninstalling removes local app data. This does not delete external files, shared copies or cloud records. Delete those separately and contact your sync provider for cloud deletion.
+
+For privacy questions use [Spendwise on GitHub](https://github.com/AdvenAkash/Spendwise). Never post financial records, credentials, recovery keys or backups in a public issue.

@@ -1,3 +1,4 @@
+import '../../security/privacy_view.dart';
 import '../../updates/update_view.dart';
 import '../../ledger/presentation/manage.dart';
 import '../../ledger/presentation/providers.dart'
@@ -135,6 +136,7 @@ class SettingsView extends ConsumerWidget {
                 ),
                 onTap: () => context.push('/sync'),
               ),
+              const PrivacyTile(),
               const UpdateTile(),
               const Divider(),
               Text('On this device', style: style),

@@ -10,7 +10,7 @@ val keyFile = rootProject.file("key.properties")
 val releaseKeys = Properties().apply {
     if (keyFile.isFile) keyFile.inputStream().use { load(it) }
 }
-val preview = providers.gradleProperty("spendwisePreview").orNull == "true"
+val preview = providers.gradleProperty("spendwisePreview").orNull == "true" || System.getenv("SPENDWISE_PREVIEW") == "1"
 val largeLedger = providers.gradleProperty("target").orNull
     ?.replace('\\', '/')?.endsWith("test_driver/large_ledger.dart") == true
 
@@ -68,6 +68,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 

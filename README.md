@@ -56,7 +56,7 @@ Choose the Android device if prompted. [The quick start](QUICKSTART.md) covers U
 
 Spendwise saves entries to SQLite on your device. You can use the app without signing in, creating an environment file or running a server. Amounts use integer minor units so calculations stay precise.
 
-**Sync is optional.** Linking a ledger sends its existing entries to the configured server. The default release runs offline. Balance hiding only changes the display. Local databases and exported files are unencrypted, so handle exports carefully.
+**Sync is optional.** Linking a ledger sends its existing entries to the configured server. The default release runs offline. Balance hiding only changes the display. The released v0.1.3 ledger and ordinary reports are unencrypted. Version 0.1.4 adds SQLCipher encryption, optional app lock and recovery-key backups in **Settings → Privacy & backup**. Read the [privacy policy](PRIVACY.md) before using real data.
 
 ## Inside the repository
 
@@ -69,7 +69,7 @@ Spendwise saves entries to SQLite on your device. You can use the app without si
 
 ## App updates
 
-From version 0.1.2, Spendwise checks public GitHub releases when you open or resume the app, including pre-releases. You can also use **Settings → Check for updates**. The request sends no ledger data or sign-in credentials. GitHub receives standard connection details such as your IP address. Tracking expenses works offline. **Update now** opens the APK download in your browser. Open the downloaded file to approve the update without uninstalling Spendwise.
+From version 0.1.2, Spendwise checks public GitHub releases when you open or resume the app, including pre-releases. You can also use **Settings → Check for updates**. The request sends no ledger data or sign-in credentials. GitHub receives standard connection details such as your IP address. Tracking expenses works offline. In v0.1.3, **Update now** opens the browser. Version 0.1.4 verifies the download before offering to save the APK. Open the downloaded file to approve the update without uninstalling Spendwise.
 
 ## License
 

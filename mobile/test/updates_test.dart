@@ -17,8 +17,8 @@ class _TestService extends UpdateService {
   }
 
   @override
-  Future<void> open(String tag) async {
-    opened = tag;
+  Future<void> open(Release release) async {
+    opened = release.tag;
   }
 
   @override
