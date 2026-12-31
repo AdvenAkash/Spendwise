@@ -22,24 +22,23 @@ final routerProvider = Provider((ref) {
     onException: (context, state, router) => router.go('/'),
     routes: [
       GoRoute(path: '/sync', builder: (_, _) => const SyncView()),
-      ShellRoute(
-        builder: (context, state, child) {
-          final index = _tabs.indexWhere((tab) => tab.$1 == state.uri.path);
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) {
+          final index = shell.currentIndex;
           final compact =
               MediaQuery.sizeOf(context).width < 380 ||
               MediaQuery.textScalerOf(context).scale(12) > 14;
           return UpdateMonitor(
             child: Scaffold(
               floatingActionButton: index < 2 ? const NewEntry() : null,
-              body: SafeArea(
-                child: _TabSwipe(index: index, child: child),
-              ),
+              body: SafeArea(child: _TabSwipe(shell: shell)),
               bottomNavigationBar: NavigationBar(
                 selectedIndex: index,
                 labelBehavior: compact
                     ? NavigationDestinationLabelBehavior.alwaysHide
                     : NavigationDestinationLabelBehavior.alwaysShow,
-                onDestinationSelected: (i) => context.go(_tabs[i].$1),
+                animationDuration: const Duration(milliseconds: 150),
+                onDestinationSelected: shell.goBranch,
                 destinations: [
                   for (final tab in _tabs)
                     NavigationDestination(
@@ -52,63 +51,59 @@ final routerProvider = Provider((ref) {
             ),
           );
         },
-        routes: [
+        branches: [
           for (final tab in _tabs)
-            GoRoute(
-              path: tab.$1,
-              pageBuilder: (context, state) => CustomTransitionPage<void>(
-                key: state.pageKey,
-                transitionDuration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                transitionsBuilder: (context, animation, secondary, child) =>
-                    FadeTransition(opacity: animation, child: child),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 680),
-                    child: tab.$1 == '/transactions'
-                        ? Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: tab.$1,
+                  builder: (context, state) => Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: tab.$1 == '/transactions'
+                          ? Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      tab.$2,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.headlineLarge,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Expanded(child: tab.$4),
+                                ],
+                              ),
+                            )
+                          : ListView(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 28,
+                              ),
                               children: [
                                 Semantics(
                                   header: true,
                                   child: Text(
-                                    tab.$2,
+                                    tab.$1 == '/' ? 'Spendwise' : tab.$2,
                                     style: Theme.of(
                                       context,
                                     ).textTheme.headlineLarge,
                                   ),
                                 ),
-                                const SizedBox(height: 16),
-                                Expanded(child: tab.$4),
+                                const SizedBox(height: 24),
+                                tab.$4,
                               ],
                             ),
-                          )
-                        : ListView(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 28,
-                            ),
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  tab.$1 == '/' ? 'Spendwise' : tab.$2,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.headlineLarge,
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              tab.$4,
-                            ],
-                          ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
         ],
       ),
@@ -119,10 +114,9 @@ final routerProvider = Provider((ref) {
 });
 
 class _TabSwipe extends StatefulWidget {
-  const _TabSwipe({required this.index, required this.child});
+  const _TabSwipe({required this.shell});
 
-  final int index;
-  final Widget child;
+  final StatefulNavigationShell shell;
 
   @override
   State<_TabSwipe> createState() => _TabSwipeState();
@@ -141,11 +135,11 @@ class _TabSwipeState extends State<_TabSwipe> {
       final speed = event.primaryVelocity ?? 0;
       final fling = speed.abs() >= 500 && speed.sign == _distance.sign;
       if (_distance.abs() < (fling ? 24 : 64)) return;
-      final next = widget.index + (_distance > 0 ? 1 : -1);
+      final next = widget.shell.currentIndex + (_distance < 0 ? 1 : -1);
       if (next < 0 || next >= _tabs.length) return;
       FocusManager.instance.primaryFocus?.unfocus();
-      context.go(_tabs[next].$1);
+      widget.shell.goBranch(next);
     },
-    child: widget.child,
+    child: widget.shell,
   );
 }

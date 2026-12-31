@@ -2,11 +2,13 @@ package app.spendwise.spendwise
 
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.core.view.WindowCompat
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -21,6 +23,16 @@ class MainActivity : FlutterFragmentActivity() {
     private val methods = BiometricManager.Authenticators.BIOMETRIC_WEAK or
         BiometricManager.Authenticators.DEVICE_CREDENTIAL
     private var shield: FrameLayout? = null
+    private var lightStatusBar = false
+    // Flutter may apply its first system bar style after the native cover appears.
+    private val lockContrast = ViewTreeObserver.OnPreDrawListener {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (bars.isAppearanceLightStatusBars) {
+            lightStatusBar = true
+            bars.isAppearanceLightStatusBars = false
+        }
+        true
+    }
     private var pending: ((Boolean) -> Unit)? = null
     private lateinit var prompt: BiometricPrompt
 
@@ -74,31 +86,37 @@ class MainActivity : FlutterFragmentActivity() {
     private fun cover() {
         if (shield != null) return
         val content = findViewById<ViewGroup>(android.R.id.content)
-        val panel = FrameLayout(this)
-        panel.setBackgroundColor(0xff101119.toInt())
-        panel.isClickable = true
-        panel.isFocusableInTouchMode = true
-        panel.addView(Button(this).apply {
-            text = "Unlock Spendwise"
-            setOnClickListener { unlock() }
-        }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        val panel = layoutInflater.inflate(R.layout.app_lock, content, false) as FrameLayout
+        panel.findViewById<Button>(R.id.unlock).setOnClickListener { unlock() }
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        lightStatusBar = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = false
         shield = panel
         for (i in 0 until content.childCount) {
             content.getChildAt(i).importantForAccessibility =
                 android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         content.addView(panel, FrameLayout.LayoutParams(-1, -1))
+        panel.viewTreeObserver.addOnPreDrawListener(lockContrast)
         panel.requestFocus()
     }
 
     private fun unlock() {
         if (pending != null) return
-        authenticate { ok -> if (ok) reveal() }
+        authenticate { ok ->
+            if (ok) reveal()
+            else shield?.findViewById<TextView>(R.id.lock_hint)?.setText(R.string.lock_retry)
+        }
     }
 
     private fun reveal() {
         val content = findViewById<ViewGroup>(android.R.id.content)
-        shield?.let { content.removeView(it) }
+        shield?.let {
+            it.viewTreeObserver.removeOnPreDrawListener(lockContrast)
+            content.removeView(it)
+            WindowCompat.getInsetsController(window, window.decorView)
+                .isAppearanceLightStatusBars = lightStatusBar
+        }
         shield = null
         resetTimeout()
         for (i in 0 until content.childCount) {

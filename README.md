@@ -32,7 +32,7 @@
 
 **In the evening** · Choose up to three daily reminders to catch purchases you missed. Check your monthly budget and review upcoming recurring payments.
 
-Swipe right to move from **Home → Transactions → Analytics → Settings**. Swipe left to go back one tab, or tap any tab in the bottom bar.
+Swipe left to move from **Home → Transactions → Analytics → Settings**. Swipe right to go back one tab, or tap any tab in the bottom bar.
 
 | What you want to do | Where to go |
 | --- | --- |

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/app.dart';
+import 'package:spendwise/features/transactions/presentation/history.dart';
 import 'package:spendwise/features/settings/domain/settings.dart';
 import 'package:spendwise/features/settings/presentation/providers.dart';
 
@@ -63,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('swipe right through tabs and left back without wrapping', (
+  testWidgets('swipe left through tabs and right back without wrapping', (
     tester,
   ) async {
     await start(tester, TestSettings());
@@ -76,16 +77,22 @@ void main() {
       );
     }
 
+    const left = Offset(-180, 0);
     const right = Offset(180, 0);
-    await swipe(-right, 0);
-    await swipe(const Offset(32, 0), 0);
+    await swipe(right, 0);
+    await swipe(const Offset(-32, 0), 0);
     await swipe(const Offset(4, 100), 0);
-    for (final index in [1, 2, 3, 3]) {
+    expect(find.byType(History, skipOffstage: false), findsNothing);
+    await swipe(left, 1);
+    final history = tester.state(find.byType(History));
+    for (final index in [2, 3, 3]) {
+      await swipe(left, index);
+    }
+    for (final index in [2, 1]) {
       await swipe(right, index);
     }
-    for (final index in [2, 1, 0]) {
-      await swipe(-right, index);
-    }
+    expect(tester.state(find.byType(History)), same(history));
+    await swipe(right, 0);
     await finish(tester);
   });
 
