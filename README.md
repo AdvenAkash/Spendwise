@@ -32,10 +32,12 @@
 
 **In the evening** · Choose up to three daily reminders to catch purchases you missed. Check your monthly budget and review upcoming recurring payments.
 
+Swipe right to move from **Home → Transactions → Analytics → Settings**. Swipe left to go back one tab, or tap any tab in the bottom bar.
+
 | What you want to do | Where to go |
 | --- | --- |
 | Check balances and monthly cash flow | Home |
-| Find a payment, correct an entry or undo a deletion | History |
+| Find a payment, correct an entry or undo a deletion | Transactions |
 | Set spending limits and review recurring items | Budgets and Recurring |
 | Preview a CSV import or share a CSV, Excel or PDF report | Settings → Reports & import |
 | Change the theme, hide balances or customize notifications | Settings |

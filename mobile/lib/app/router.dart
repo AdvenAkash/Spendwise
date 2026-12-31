@@ -31,7 +31,9 @@ final routerProvider = Provider((ref) {
           return UpdateMonitor(
             child: Scaffold(
               floatingActionButton: index < 2 ? const NewEntry() : null,
-              body: SafeArea(child: child),
+              body: SafeArea(
+                child: _TabSwipe(index: index, child: child),
+              ),
               bottomNavigationBar: NavigationBar(
                 selectedIndex: index,
                 labelBehavior: compact
@@ -115,3 +117,35 @@ final routerProvider = Provider((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+class _TabSwipe extends StatefulWidget {
+  const _TabSwipe({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_TabSwipe> createState() => _TabSwipeState();
+}
+
+class _TabSwipeState extends State<_TabSwipe> {
+  double _distance = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onHorizontalDragStart: (_) => _distance = 0,
+    onHorizontalDragUpdate: (event) => _distance += event.delta.dx,
+    onHorizontalDragEnd: (event) {
+      final speed = event.primaryVelocity ?? 0;
+      final fling = speed.abs() >= 500 && speed.sign == _distance.sign;
+      if (_distance.abs() < (fling ? 24 : 64)) return;
+      final next = widget.index + (_distance > 0 ? 1 : -1);
+      if (next < 0 || next >= _tabs.length) return;
+      FocusManager.instance.primaryFocus?.unfocus();
+      context.go(_tabs[next].$1);
+    },
+    child: widget.child,
+  );
+}

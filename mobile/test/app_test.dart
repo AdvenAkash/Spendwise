@@ -63,6 +63,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('swipe right through tabs and left back without wrapping', (
+    tester,
+  ) async {
+    await start(tester, TestSettings());
+    Future<void> swipe(Offset delta, int expected) async {
+      await tester.dragFrom(const Offset(360, 64), delta);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        expected,
+      );
+    }
+
+    const right = Offset(180, 0);
+    await swipe(-right, 0);
+    await swipe(const Offset(32, 0), 0);
+    await swipe(const Offset(4, 100), 0);
+    for (final index in [1, 2, 3, 3]) {
+      await swipe(right, index);
+    }
+    for (final index in [2, 1, 0]) {
+      await swipe(-right, index);
+    }
+    await finish(tester);
+  });
+
   testWidgets('sync is opt-in and validates credentials locally', (
     tester,
   ) async {
