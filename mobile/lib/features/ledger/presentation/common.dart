@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'providers.dart';
+import '../../settings/presentation/personalization.dart';
 export 'providers.dart';
 
 const icons = {
@@ -35,6 +36,19 @@ const icons = {
   'house': Icons.house_outlined,
   'plus': Icons.add,
 };
+const accountIcons = {
+  'cash': Icons.payments_outlined,
+  'bank': Icons.account_balance_outlined,
+  'savings': Icons.savings_outlined,
+  'wallet': Icons.account_balance_wallet_outlined,
+  'creditCard': Icons.credit_card,
+  'work': Icons.work_outline,
+  'travel': Icons.flight,
+  'home': Icons.house_outlined,
+};
+Widget accountBadge(Account a) => CircleAvatar(
+  child: Icon(accountIcons[a.icon] ?? accountIcons[a.type.name]),
+);
 const accountNames = {
   AccountType.cash: 'Cash',
   AccountType.bank: 'Bank account',
@@ -311,7 +325,12 @@ Future<bool?> editor(
           try {
             await submit();
             if (ctx.mounted) {
-              HapticFeedback.lightImpact();
+              if (ProviderScope.containerOf(
+                ctx,
+                listen: false,
+              ).read(displayProvider).has(DisplayOption.haptics)) {
+                HapticFeedback.lightImpact();
+              }
               Navigator.pop(ctx, true);
             }
           } catch (e) {

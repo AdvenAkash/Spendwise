@@ -11,6 +11,7 @@ import '../../reports/presentation/reports.dart';
 import '../domain/settings.dart';
 import 'providers.dart';
 import 'reminders.dart';
+import 'personalization.dart';
 
 import 'package:go_router/go_router.dart';
 import '../../sync/controller.dart';
@@ -68,6 +69,19 @@ class SettingsView extends ConsumerWidget {
                         controlAffinity: ListTileControlAffinity.trailing,
                       ),
                   ],
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.palette_outlined),
+                title: const Text('Personalize'),
+                subtitle: const Text('Colours, home cards and feedback'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PersonalizePage(),
+                  ),
                 ),
               ),
             ],

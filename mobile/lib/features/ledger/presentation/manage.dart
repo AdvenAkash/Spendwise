@@ -13,6 +13,7 @@ Future<bool?> editAccount(
           ? ''
           : decimal(BigInt.from(old.openingBalance.minor), b.currency);
   var type = old?.type ?? AccountType.cash;
+  String? icon = old?.icon;
   var archived = old?.archived ?? false;
   return editor(
     context,
@@ -31,6 +32,22 @@ Future<bool?> editAccount(
             ? 'Enter outstanding debt as a negative balance. Record repayments as transfers.'
             : 'Leave blank to start at zero.',
       ),
+      const Text('Account icon'),
+      Wrap(
+        children: [
+          for (final entry in accountIcons.entries)
+            IconButton.filledTonal(
+              tooltip: entry.key == 'creditCard'
+                  ? 'Card icon'
+                  : '${entry.key} icon',
+              isSelected:
+                  (accountIcons.containsKey(icon) ? icon : type.name) ==
+                  entry.key,
+              onPressed: () => refresh(() => icon = entry.key),
+              icon: Icon(entry.value),
+            ),
+        ],
+      ),
       if (old != null)
         SwitchListTile(
           title: const Text('Archived'),
@@ -46,6 +63,7 @@ Future<bool?> editAccount(
         id: old?.id ?? '',
         name: name,
         type: type,
+        icon: icon,
         openingBalance: Money(
           amount.trim().isEmpty ? 0 : minor(amount, b.currency),
           b.currency,
@@ -183,9 +201,7 @@ void manage(BuildContext context, {bool categories = false}) {
                       else
                         for (final a in b.accounts)
                           ListTile(
-                            leading: const Icon(
-                              Icons.account_balance_wallet_outlined,
-                            ),
+                            leading: accountBadge(a),
                             title: Text(a.name),
                             subtitle: Text(
                               '${accountNames[a.type]}${a.archived ? ' · Archived' : ''}\n${b.format(b.balances[a.id]!)}',

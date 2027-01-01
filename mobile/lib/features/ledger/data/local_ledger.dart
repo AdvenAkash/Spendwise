@@ -54,6 +54,7 @@ class LocalLedger implements Ledger {
                   id: a.id,
                   name: a.name,
                   type: AccountType.values.byName(a.accountType),
+                  icon: a.icon,
                   openingBalance: Money(a.openingBalanceMinor, currency),
                   archived: a.isArchived,
                 ),
@@ -306,6 +307,7 @@ ORDER BY $sort,t.id LIMIT ?
       name: Value(value.name.trim()),
       openingBalanceMinor: Value(value.openingBalance.minor),
       accountType: Value(value.type.name),
+      icon: Value(value.icon ?? value.type.name),
       isArchived: Value(value.archived),
       updatedAt: Value(now),
     );
@@ -318,7 +320,6 @@ ORDER BY $sort,t.id LIMIT ?
               userId: Value(id),
               currency: Value(code),
               createdAt: Value(now),
-              icon: Value(value.type.name),
               color: const Value(0xff4f46e5),
             ),
           );

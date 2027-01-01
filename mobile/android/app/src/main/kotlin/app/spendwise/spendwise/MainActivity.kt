@@ -140,6 +140,18 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        val display = getSharedPreferences("display", MODE_PRIVATE)
+        MethodChannel(messenger, "spendwise/display").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "read" -> result.success(display.getStringSet("options", null)?.toList())
+                "save" -> {
+                    val options = call.arguments as List<*>
+                    display.edit().putStringSet("options", options.filterIsInstance<String>().toSet()).apply()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "spendwise/privacy").setMethodCallHandler { call, result ->
             when (call.method) {
                 "settings" -> result.success(mapOf("lock" to locked, "screens" to secure))

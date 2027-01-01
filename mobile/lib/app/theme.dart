@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
-ThemeData spendwiseTheme(Brightness brightness) {
+import '../features/settings/presentation/personalization.dart';
+
+ThemeData spendwiseTheme(
+  Brightness brightness, [
+  DisplayPreferences display = const DisplayPreferences(),
+]) {
   final dark = brightness == Brightness.dark;
-  final primary = Color(dark ? 0xffa5b4fc : 0xff4f46e5);
+  final primary = Color(dark ? display.accent.dark : display.accent.light);
   final ink = Color(dark ? 0xfff8fafc : 0xff0f172a);
   final scheme =
       ColorScheme.fromSeed(seedColor: primary, brightness: brightness).copyWith(
@@ -16,7 +21,9 @@ ThemeData spendwiseTheme(Brightness brightness) {
   final theme = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: Color(dark ? 0xff0f1117 : 0xfff8fafc),
+    scaffoldBackgroundColor: dark && display.has(DisplayOption.black)
+        ? Colors.black
+        : Color(dark ? 0xff0f1117 : 0xfff8fafc),
   );
   return theme.copyWith(
     textTheme: theme.textTheme.copyWith(

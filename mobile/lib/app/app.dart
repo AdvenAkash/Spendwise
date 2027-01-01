@@ -6,12 +6,14 @@ import '../features/planning/presentation/providers.dart' show alertMonitor;
 import '../features/sync/controller.dart';
 import 'router.dart';
 import 'theme.dart';
+import '../features/settings/presentation/personalization.dart';
 
 class Spendwise extends ConsumerWidget {
   const Spendwise({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsProvider);
+    final display = ref.watch(displayProvider);
     if (state.hasValue) {
       ref.watch(alertMonitor);
       ref.watch(expenseReminderMonitor);
@@ -20,8 +22,8 @@ class Spendwise extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Spendwise',
       debugShowCheckedModeBanner: false,
-      theme: spendwiseTheme(Brightness.light),
-      darkTheme: spendwiseTheme(Brightness.dark),
+      theme: spendwiseTheme(Brightness.light, display),
+      darkTheme: spendwiseTheme(Brightness.dark, display),
       themeMode: ThemeMode.values.byName(
         state.value?.appearance.name ?? 'system',
       ),

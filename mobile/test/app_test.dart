@@ -11,6 +11,8 @@ import 'package:spendwise/app/app.dart';
 import 'package:spendwise/features/transactions/presentation/history.dart';
 import 'package:spendwise/features/settings/domain/settings.dart';
 import 'package:spendwise/features/settings/presentation/providers.dart';
+import 'package:spendwise/features/settings/presentation/personalization.dart';
+import 'package:spendwise/app/theme.dart';
 
 class TestSettings implements SettingsRepository {
   TestSettings({this.fail = false});
@@ -63,6 +65,92 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('compact personalization handles a failed save and retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var attempts = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      DisplayPreferences.channel,
+      (call) async {
+        if (++attempts == 1) throw Exception('write unavailable');
+        return null;
+      },
+    );
+    await tester.pumpWidget(
+      const ProviderScope(child: MaterialApp(home: PersonalizePage())),
+    );
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not save preferences'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    await finish(tester);
+  });
+
+  testWidgets('personalization persists and respects hidden amounts', (
+    tester,
+  ) async {
+    List<String>? stored;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      DisplayPreferences.channel,
+      (call) async {
+        if (call.method == 'save') {
+          stored = List<String>.from(call.arguments as List);
+        }
+        return call.method == 'read' ? stored : null;
+      },
+    );
+    await start(tester, TestSettings());
+    Future<void> tap(String text) async {
+      final item = find.text(text).last;
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Add account');
+    await tester.enterText(find.byType(TextFormField).first, 'Travel wallet');
+    await tester.tap(find.byTooltip('travel icon'));
+    await tester.pumpAndSettle();
+    await tap('Save');
+    await tap('Settings');
+    await tap('Personalize');
+    await tap('Teal');
+    await tap('AMOLED black');
+    await tap('Account balances');
+    await tap('Recent activity');
+    await tap('Save changes');
+    await tap('Home');
+    expect(find.text('Recent activity'), findsNothing);
+    expect(find.text('Travel wallet'), findsOneWidget);
+    expect(find.byIcon(Icons.flight), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Hide amounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Hide amounts'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('₹'), findsNothing);
+    final saved = await DisplayPreferences.load();
+    expect(saved.accent, Accent.teal);
+    expect(saved.has(DisplayOption.recent), isFalse);
+    expect(saved.has(DisplayOption.accounts), isTrue);
+    expect(
+      spendwiseTheme(Brightness.dark, saved).scaffoldBackgroundColor,
+      Colors.black,
+    );
+    expect(
+      spendwiseTheme(Brightness.light, saved).scaffoldBackgroundColor,
+      isNot(Colors.black),
+    );
+    await finish(tester);
+  });
 
   testWidgets('swipe left through tabs and right back without wrapping', (
     tester,

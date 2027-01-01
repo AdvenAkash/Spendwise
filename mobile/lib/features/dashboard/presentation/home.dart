@@ -5,6 +5,7 @@ import '../../planning/presentation/planning.dart';
 import '../../ledger/presentation/common.dart';
 import '../../ledger/presentation/manage.dart';
 import '../../transactions/presentation/entry.dart';
+import '../../settings/presentation/personalization.dart';
 
 class Home extends ConsumerStatefulWidget {
   const Home({super.key});
@@ -18,6 +19,7 @@ class _HomeState extends ConsumerState<Home> {
   @override
   Widget build(BuildContext context) {
     final provider = bookProvider(month);
+    final show = ref.watch(displayProvider).has;
     return result(ref.watch(provider), (b) {
       if (recent?.start != b.start || recent?.end != b.end) {
         recent = HistoryQuery(start: b.start, end: b.end, limit: 5);
@@ -40,7 +42,7 @@ class _HomeState extends ConsumerState<Home> {
         children: [
           _Summary(b, () => attempt(context, () => ledger.hide(!b.hidden))),
           _MonthBar(b, (value) => setState(() => month = value)),
-          _Metrics(b),
+          if (show(DisplayOption.metrics)) _Metrics(b),
           const SizedBox(height: 10),
           if (b.accounts.isEmpty) ...[
             const Text('No accounts yet'),
@@ -49,41 +51,56 @@ class _HomeState extends ConsumerState<Home> {
               child: const Text('Add account'),
             ),
           ],
-          heading(
-            'Recent activity',
-            'View all',
-            () => context.go('/transactions'),
-          ),
-          result(
-            ref.watch(history),
-            (rows) => rows.isEmpty
-                ? const Text('No transactions yet')
-                : Column(
-                    children: [
-                      for (final e in rows)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: EntryTile(b, e, key: ValueKey(e.id)),
-                        ),
-                    ],
-                  ),
-            () => ref.invalidate(history),
-          ),
-          const SizedBox(height: 16),
-          BudgetPreview(b),
-          heading(
-            'Top spending',
-            'Categories',
-            () => manage(context, categories: true),
-          ),
-          if (top.isEmpty) const Text('No spending recorded this month.'),
-          for (final item in top.take(3))
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: badge(b.category(item.key)),
-              title: Text(b.category(item.key)?.name ?? 'Uncategorized'),
-              subtitle: Text(b.format(item.value)),
+          if (show(DisplayOption.accounts) && b.accounts.isNotEmpty) ...[
+            heading('Current balances', 'Accounts', () => manage(context)),
+            for (final account in b.accounts.where((a) => !a.archived))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: accountBadge(account),
+                title: Text(account.name),
+                subtitle: Text(b.format(b.balances[account.id]!)),
+                onTap: () => editAccount(context, ledger, b, account),
+              ),
+          ],
+          if (show(DisplayOption.recent)) ...[
+            heading(
+              'Recent activity',
+              'View all',
+              () => context.go('/transactions'),
             ),
+            result(
+              ref.watch(history),
+              (rows) => rows.isEmpty
+                  ? const Text('No transactions yet')
+                  : Column(
+                      children: [
+                        for (final e in rows)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: EntryTile(b, e, key: ValueKey(e.id)),
+                          ),
+                      ],
+                    ),
+              () => ref.invalidate(history),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (show(DisplayOption.budgets)) BudgetPreview(b),
+          if (show(DisplayOption.spending)) ...[
+            heading(
+              'Top spending',
+              'Categories',
+              () => manage(context, categories: true),
+            ),
+            if (top.isEmpty) const Text('No spending recorded this month.'),
+            for (final item in top.take(3))
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: badge(b.category(item.key)),
+                title: Text(b.category(item.key)?.name ?? 'Uncategorized'),
+                subtitle: Text(b.format(item.value)),
+              ),
+          ],
           const SizedBox(height: 90),
         ],
       );
@@ -91,13 +108,18 @@ class _HomeState extends ConsumerState<Home> {
   }
 }
 
-class _Summary extends StatelessWidget {
+class _Summary extends ConsumerWidget {
   const _Summary(this.book, this.toggle);
   final Book book;
   final VoidCallback toggle;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final display = ref.watch(displayProvider);
+    final animate =
+        display.has(DisplayOption.motion) &&
+        !book.hidden &&
+        !MediaQuery.disableAnimationsOf(context);
     Widget half(String name, BigInt amount, IconData icon, Color tint) =>
         Expanded(
           child: Padding(
@@ -126,12 +148,24 @@ class _Summary extends StatelessWidget {
                 const SizedBox(height: 5),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    book.format(amount),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(book.format(amount)),
+                    tween: Tween(begin: animate ? 0.0 : 1.0, end: 1.0),
+                    duration: animate
+                        ? const Duration(milliseconds: 180)
+                        : Duration.zero,
+                    curve: Curves.easeOut,
+                    builder: (_, progress, child) => Transform.translate(
+                      offset: Offset(0, 5 * (1 - progress)),
+                      child: child,
+                    ),
+                    child: Text(
+                      book.format(amount),
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ),
@@ -142,7 +176,7 @@ class _Summary extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 22),
       decoration: BoxDecoration(
-        color: Color(dark ? 0xff37318d : 0xff4f46e5),
+        color: Color(dark ? display.accent.banner : display.accent.light),
         borderRadius: BorderRadius.circular(22),
       ),
       child: DefaultTextStyle(

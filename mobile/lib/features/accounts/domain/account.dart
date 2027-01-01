@@ -9,8 +9,10 @@ final class Account {
     required this.type,
     required this.openingBalance,
     this.archived = false,
+    this.icon,
   });
   final String id, name;
+  final String? icon;
   final AccountType type;
   final Money openingBalance;
   final bool archived;

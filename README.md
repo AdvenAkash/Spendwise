@@ -34,6 +34,8 @@
 
 Swipe left to move from **Home → Transactions → Analytics → Settings**. Swipe right to go back one tab, or tap any tab in the bottom bar.
 
+In **Settings → Personalize**, choose an accent, enable AMOLED black in dark mode, or choose which cards appear below Monthly Summary. You can also adjust amount animations and haptic feedback. To add a date widget that opens Spendwise without displaying balances, long-press your Android home screen and select **Widgets → Spendwise**.
+
 | What you want to do | Where to go |
 | --- | --- |
 | Check balances and monthly cash flow | Home |
