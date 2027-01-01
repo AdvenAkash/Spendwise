@@ -9,6 +9,12 @@
         android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@drawable/spendwise">
+        <receiver android:name=".SummaryWidget" android:exported="false" android:label="@string/summary_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/summary_widget" />
+        </receiver>
         <receiver android:name=".LedgerWidget" android:exported="false" android:label="@string/widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

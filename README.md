@@ -34,7 +34,9 @@
 
 Swipe left to move from **Home → Transactions → Analytics → Settings**. Swipe right to go back one tab, or tap any tab in the bottom bar.
 
-In **Settings → Personalize**, choose an accent, enable AMOLED black in dark mode, or choose which cards appear below Monthly Summary. You can also adjust amount animations and haptic feedback. To add a date widget that opens Spendwise without displaying balances, long-press your Android home screen and select **Widgets → Spendwise**.
+In **Settings → Personalize**, choose an accent, enable AMOLED black in dark mode, or choose which cards appear below Monthly Summary. You can also adjust amount animations and haptic feedback.
+
+Long-press the Android home screen and choose **Widgets → Spendwise**. Add **Today** for a date shortcut or **Monthly Summary** for current-month income and expenses. To share amounts with your launcher, enable **Show amounts on Monthly Summary widget** in Personalize and save. App lock, screen protection and hidden amounts override this choice. Tap the widget to open Spendwise and refresh the snapshot.
 
 | What you want to do | Where to go |
 | --- | --- |

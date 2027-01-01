@@ -17,6 +17,7 @@ enum DisplayOption {
   black('AMOLED black'),
   motion('Animate amounts'),
   haptics('Haptic feedback'),
+  widgetAmounts('Show amounts on Monthly Summary widget'),
   metrics('Cash flow and comparison'),
   accounts('Account balances'),
   recent('Recent activity'),
@@ -192,9 +193,14 @@ class _PersonalizePageState extends ConsumerState<PersonalizePage> {
                   ])
                     toggle(o),
                   const Divider(),
-                  heading('Android widget'),
+                  heading('Android widgets'),
                   const Text(
-                    'Long-press your Android home screen and choose Widgets → Spendwise to add a private shortcut with today’s date.',
+                    'Long-press your Android home screen and choose Widgets → Spendwise. Add Today or Monthly Summary. Tap the widget to open Spendwise and refresh.',
+                  ),
+                  toggle(
+                    DisplayOption.widgetAmounts,
+                    detail:
+                        'Shares monthly totals with your launcher where others can see them. App lock, screen protection or hidden amounts keep them masked.',
                   ),
                   const SizedBox(height: 20),
                   TextButton(

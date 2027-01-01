@@ -1,4 +1,12 @@
 <resources>
+    <string name="summary_widget_name">Spendwise · Monthly Summary</string>
+    <string name="summary_title">Monthly Summary</string>
+    <string name="summary_refresh">Refresh</string>
+    <string name="summary_mask">••••</string>
+    <string name="summary_income">Income</string>
+    <string name="summary_expense">Expenses</string>
+    <string name="summary_in_arrow">↓</string>
+    <string name="summary_out_arrow">↗</string>
     <string name="widget_name">Spendwise · Today</string>
     <string name="widget_action">Open Spendwise  →</string>
 </resources>

@@ -6,6 +6,7 @@ import '../features/planning/presentation/providers.dart' show alertMonitor;
 import '../features/sync/controller.dart';
 import 'router.dart';
 import 'theme.dart';
+import '../features/dashboard/presentation/summary_widget.dart';
 import '../features/settings/presentation/personalization.dart';
 
 class Spendwise extends ConsumerWidget {
@@ -14,6 +15,7 @@ class Spendwise extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsProvider);
     final display = ref.watch(displayProvider);
+    ref.watch(summaryWidgetMonitor);
     if (state.hasValue) {
       ref.watch(alertMonitor);
       ref.watch(expenseReminderMonitor);

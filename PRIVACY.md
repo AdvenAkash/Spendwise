@@ -4,6 +4,8 @@ This describes the Android build with Settings → Privacy & backup. The publish
 
 ## What stays on your device
 
+The optional Monthly Summary widget masks amounts by default. If you enable widget amounts, Android and your home-screen launcher receive the formatted monthly income and expense totals. Anyone who can see the home screen may see them. App lock, screen protection and hiding amounts in Spendwise mask the widget. The Today shortcut never displays financial data.
+
 Spendwise stores the accounts, entries, categories, notes, tags, budgets, recurring rules and preferences you enter. The default app works offline without registration. There are no advertising or analytics integrations in the app. The project maintainers do not receive your ledger through ordinary offline use.
 
 The privacy build uses SQLCipher for the local ledger. A randomly generated database key is protected by Android secure storage. Existing databases are converted on first open. The app cannot recover the device key after you clear its data. Device compromise, an unlocked session, or copying an export can expose information.

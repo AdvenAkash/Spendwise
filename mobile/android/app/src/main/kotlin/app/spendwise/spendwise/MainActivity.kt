@@ -144,9 +144,14 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(messenger, "spendwise/display").setMethodCallHandler { call, result ->
             when (call.method) {
                 "read" -> result.success(display.getStringSet("options", null)?.toList())
+                "summary" -> {
+                    SummaryWidget.publish(this, call.arguments as Map<*, *>)
+                    result.success(null)
+                }
                 "save" -> {
                     val options = call.arguments as List<*>
                     display.edit().putStringSet("options", options.filterIsInstance<String>().toSet()).apply()
+                    SummaryWidget.refresh(this)
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -157,11 +162,15 @@ class MainActivity : FlutterFragmentActivity() {
                 "settings" -> result.success(mapOf("lock" to locked, "screens" to secure))
                 "lock" -> authenticate { ok ->
                     if (ok) privacy.edit().putBoolean("lock", call.arguments as Boolean).apply()
-                    if (ok) reveal()
+                    if (ok) {
+                        SummaryWidget.refresh(this)
+                        reveal()
+                    }
                     result.success(ok)
                 }
                 "screens" -> {
                     privacy.edit().putBoolean("screens", call.arguments as Boolean).apply()
+                    SummaryWidget.refresh(this)
                     if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     result.success(true)

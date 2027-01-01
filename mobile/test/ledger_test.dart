@@ -2,13 +2,54 @@ import 'package:spendwise/features/analytics/domain/report.dart';
 import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:timezone/data/latest.dart' as tz;
+import 'package:timezone/timezone.dart' show getLocation;
 import 'package:spendwise/core/database/database.dart' as sql;
 import 'package:spendwise/features/ledger/domain/book.dart';
 import 'package:spendwise/features/ledger/data/local_ledger.dart';
+import 'package:spendwise/features/dashboard/presentation/summary_widget.dart';
+import 'package:spendwise/features/settings/presentation/personalization.dart';
 
 void main() {
   setUpAll(tz.initializeTimeZones);
+  setUpAll(() => initializeDateFormatting());
+  test('widget shares only opted-in formatted monthly totals', () {
+    Book sample(bool hidden) =>
+        Book(
+            [],
+            [],
+            Currency.inr,
+            'en',
+            getLocation('Asia/Kolkata'),
+            hidden,
+            DateTime(2027, 12),
+          )
+          ..income = BigInt.parse('123456789123456789123')
+          ..expense = BigInt.from(4123);
+    const enabled = DisplayPreferences(
+      accent: Accent.teal,
+      options: {DisplayOption.widgetAmounts},
+    );
+    final book = sample(false);
+    final public = summarySnapshot(book, enabled);
+    expect(public['income'], book.format(book.income));
+    expect(public['expense'], book.format(book.expense));
+    expect(public['month'], 'Dec 2027');
+    expect(
+      public['expires'],
+      DateTime.utc(2027, 12, 31, 18, 30).millisecondsSinceEpoch,
+    );
+    expect(public['accent'], Accent.teal.banner);
+    for (final masked in [
+      summarySnapshot(null, enabled),
+      summarySnapshot(book, const DisplayPreferences()),
+      summarySnapshot(sample(true), enabled),
+    ]) {
+      expect(masked.containsKey('income'), isFalse);
+      expect(masked.containsKey('expense'), isFalse);
+    }
+  });
   for (final version in [1, 2, 3, 4]) {
     test(
       'v$version upgrade keeps local owner, theme and account balances',
