@@ -66,6 +66,76 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('hidden amounts also hide plans and spending patterns', (
+    tester,
+  ) async {
+    await start(tester, TestSettings());
+    await tester.tap(find.byTooltip('Hide amounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Analytics'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plan & review'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Show amounts on Home to review your plans.'),
+      findsOneWidget,
+    );
+    expect(find.text('Daily spending'), findsNothing);
+    expect(find.textContaining('₹'), findsNothing);
+    await finish(tester);
+  });
+  testWidgets('compact plan review creates, updates and deletes a goal', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester, TestSettings());
+    Future<void> tap(String label) async {
+      final item = find.text(label).last;
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Analytics');
+    await tap('Plan & review');
+    expect(find.text('Daily allowance'), findsOneWidget);
+    await tap('Set budget');
+    await tap('Add budget');
+    await tester.enterText(find.byType(TextFormField).first, '900');
+    await tap('Save');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Projected month total'), findsOneWidget);
+    expect(find.text('Manage budgets'), findsOneWidget);
+    await tester.drag(find.text('Projected month total'), const Offset(0, 600));
+    await tester.pumpAndSettle();
+    await tap('Last month');
+    expect(find.text('Daily allowance'), findsNothing);
+    await tap('Goals');
+    await tap('Add goal');
+    final inputs = find.byType(TextFormField);
+    await tester.enterText(inputs.first, 'Holiday');
+    await tester.enterText(inputs.at(1), '500');
+    await tester.enterText(inputs.at(2), '125');
+    await tap('Save');
+    expect(find.textContaining('25%'), findsOneWidget);
+    await tap('Update progress');
+    await tester.enterText(inputs.at(2), '500');
+    await tap('Save');
+    expect(find.text('Goal reached'), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete goal'));
+    await tester.pumpAndSettle();
+    await tap('Delete');
+    expect(find.text('No savings goals yet'), findsOneWidget);
+    await tap('Bills');
+    expect(find.text('No upcoming bills'), findsOneWidget);
+    await tap('Manage recurring entries');
+    expect(find.text('Recurring'), findsOneWidget);
+    await finish(tester);
+  });
   testWidgets('compact personalization handles a failed save and retry', (
     tester,
   ) async {

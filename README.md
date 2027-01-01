@@ -41,6 +41,9 @@ Long-press the Android home screen and choose **Widgets → Spendwise**. Add **T
 | What you want to do | Where to go |
 | --- | --- |
 | Check balances and monthly cash flow | Home |
+| Review spending patterns, daily allowance and projected monthly expenses | Analytics → Plan & review → Review |
+| Track savings manually without changing account balances | Analytics → Plan & review → Goals |
+| Check upcoming bills and subscription costs | Analytics → Plan & review → Bills |
 | Find a payment, correct an entry or undo a deletion | Transactions |
 | Set spending limits and review recurring items | Budgets and Recurring |
 | Preview a CSV import or share a CSV, Excel or PDF report | Settings → Reports & import |

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:spendwise/features/planning/domain/review.dart';
+import 'package:spendwise/features/security/backup.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:drift/native.dart';
@@ -54,6 +56,173 @@ void main() {
     tags: ['food'],
   );
 
+  test(
+    'allowance floors remaining minor units and forecast respects leap years',
+    () {
+      final pace = SpendingPace(
+        DateTime.utc(2024, 2, 27),
+        PlanBudget('a', null, 1000, BigInt.from(270), {}),
+        BigInt.from(270),
+      );
+      expect(pace.days, 3);
+      expect(pace.allowance, BigInt.from(243));
+      expect(pace.forecast, BigInt.from(290));
+      final over = SpendingPace(
+        DateTime.utc(2024, 2, 29),
+        PlanBudget('a', null, 100, BigInt.from(110), {}),
+        BigInt.from(110),
+      );
+      expect(over.days, 1);
+      expect(over.allowance, BigInt.zero);
+    },
+  );
+  test('insights count completed days and use recorded expenses', () async {
+    await ledger.save(expense(250));
+    final day = DateTime.utc(2024, 2, 22);
+    final report = Report.build(
+      await ledger.watch(DateTime(2024, 2), includePostings: true).first,
+      Window.resolve(Period.month, day),
+      Interval.daily,
+    );
+    expect(report.completedNoSpendDays(day), 20);
+    expect(report.biggestRise, category);
+    expect(report.difference(category), BigInt.from(250));
+  });
+  test(
+    'subscriptions respect anchors, inclusive ends, pauses and overdue dates',
+    () {
+      final start = DateTime.utc(2020, 1, 31);
+      Rule rule(
+        Frequency f, {
+        DateTime? end,
+        bool active = true,
+        bool subscription = true,
+      }) => Rule(
+        id: '',
+        account: account,
+        category: category,
+        kind: EntryKind.expense,
+        amount: 100,
+        frequency: f,
+        start: start,
+        due: start,
+        end: end,
+        active: active,
+        subscription: subscription,
+        leadDays: 3,
+      );
+      final feb = DateTime.utc(2024, 2), march = DateTime.utc(2024, 3);
+      expect(rule(Frequency.monthly).reminderDay, DateTime.utc(2020, 1, 28));
+      expect(
+        subscriptionCost(
+          [
+            rule(Frequency.monthly),
+            rule(Frequency.daily, active: false),
+            rule(Frequency.weekly, subscription: false),
+            rule(Frequency.daily, end: DateTime.utc(2024, 2, 2)),
+          ],
+          feb,
+          march,
+        ),
+        BigInt.from(300),
+      );
+      expect(
+        subscriptionCost(
+          [rule(Frequency.monthly)],
+          march,
+          DateTime.utc(2024, 3, 31),
+        ),
+        BigInt.zero,
+      );
+      expect(
+        subscriptionCost([rule(Frequency.weekly)], feb, march),
+        BigInt.from(400),
+      );
+      expect(
+        subscriptionCost(
+          [rule(Frequency.quarterly), rule(Frequency.yearly)],
+          feb,
+          DateTime.utc(2025, 2),
+        ),
+        BigInt.from(500),
+      );
+    },
+  );
+  test('only use due-day fallback for late configuration', () {
+    final due = DateTime.utc(2026, 3, 1);
+    Rule rule(int hour) => Rule(
+      id: '',
+      account: account,
+      category: category,
+      kind: EntryKind.expense,
+      amount: 100,
+      frequency: Frequency.monthly,
+      start: due,
+      due: due,
+      leadDays: 1,
+      updatedAt: b.date(2026, 2, 28, hour).millisecondsSinceEpoch,
+    );
+    expect(rule(8).reminderDate(b), DateTime.utc(2026, 2, 28));
+    expect(rule(10).reminderDate(b), due);
+  });
+  test('goal progress, rule metadata and private backup round trip', () async {
+    final deadline = DateTime.utc(2028, 2, 29);
+    await expectLater(
+      plans.saveGoal(b, const SavingsGoal('', ' ', 1, 0, null)),
+      throwsFormatException,
+    );
+    await expectLater(
+      plans.saveGoal(b, const SavingsGoal('', 'Test', 0, 0, null)),
+      throwsFormatException,
+    );
+    await expectLater(
+      plans.saveGoal(b, const SavingsGoal('', 'Test', 1, -1, null)),
+      throwsFormatException,
+    );
+    await plans.saveGoal(b, SavingsGoal('', 'Trip', 300, 100, deadline));
+    final g = (await plans.goals(b)).single;
+    expect(g.percent, 33);
+    expect(g.deadline, deadline);
+    await plans.saveGoal(b, SavingsGoal(g.id, 'Trip', 300, 301, deadline));
+    expect((await plans.goals(b)).single.percent, 100);
+    expect((await read()).total, b.total);
+    await plans.saveRule(
+      b,
+      Rule(
+        id: '',
+        account: account,
+        category: category,
+        kind: EntryKind.expense,
+        amount: 500,
+        frequency: Frequency.monthly,
+        start: deadline,
+        due: deadline,
+        label: 'Gym',
+        subscription: true,
+        reminder: true,
+        leadDays: 7,
+      ),
+    );
+    final backup = await seal(await snapshot(db));
+    final copy = sql.AppDatabase(NativeDatabase.memory());
+    addTearDown(copy.close);
+    await restore(copy, await unseal((backup.bytes, backup.key)));
+    final copied = LocalPlans(copy);
+    expect((await copied.goals(b)).single.saved, 301);
+    final r = (await copied.rules(b).first).single;
+    expect(r.subscription, isTrue);
+    expect(r.label, 'Gym');
+    expect(r.leadDays, 7);
+    await copied.pause(r, true);
+    expect((await copied.rules(b).first).single.bill, isFalse);
+    await db.customStatement('DELETE FROM rule_details');
+    final old = (await plans.rules(b).first).single;
+    expect(old.subscription, isFalse);
+    expect(old.leadDays, 0);
+    expect(old.due, deadline);
+    await plans.removeGoal(b, g.id);
+    expect(await plans.goals(b), isEmpty);
+  });
   test('budget boundaries, re-entry and notification retry', () async {
     await plans.budget(b, null, 10000, {80, 100});
     await plans.budget(b, category, 8000, {90});

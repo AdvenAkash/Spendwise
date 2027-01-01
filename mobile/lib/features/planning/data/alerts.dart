@@ -78,7 +78,8 @@ class Alerts {
   Future<void> schedule(Book b, Rule r) async {
     await initialized;
     final id = key(r.id);
-    final due = b.date(r.due.year, r.due.month, r.due.day, 9);
+    final day = r.reminderDate(b);
+    final due = b.date(day.year, day.month, day.day, 9);
     final enabled =
         r.active &&
         r.reminder &&
@@ -94,7 +95,7 @@ class Alerts {
     await plugin.zonedSchedule(
       id,
       'Recurring transaction',
-      'A planned entry is due. Open Spendwise to confirm.',
+      'A planned entry is coming up or due today. Open Spendwise to review.',
       due,
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

@@ -29,7 +29,25 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
+
+  Future<void> _planningSchema() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS savings_goals(
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES profiles(id),
+      currency TEXT NOT NULL,
+      name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 50),
+      target INTEGER NOT NULL CHECK(typeof(target)='integer' AND target>0),
+      saved INTEGER NOT NULL CHECK(typeof(saved)='integer' AND saved>=0),
+      deadline TEXT CHECK(deadline IS NULL OR (date(deadline,'+0 days') IS deadline AND deadline BETWEEN '1900-01-01' AND '2200-12-31'))
+    )''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS rule_details(
+      rule_id TEXT PRIMARY KEY NOT NULL REFERENCES recurring_rules(id) ON DELETE CASCADE,
+      label TEXT NOT NULL CHECK(length(label)<=50),
+      subscription INTEGER NOT NULL CHECK(subscription IN (0,1)),
+      lead_days INTEGER NOT NULL CHECK(lead_days IN (0,1,3,7))
+    )''');
+  }
 
   Future<void> _quickEntrySchema() async {
     await customStatement(
@@ -109,10 +127,11 @@ class AppDatabase extends _$AppDatabase {
       await _seed();
       await createSyncSchema(this);
       await _quickEntrySchema();
+      await _planningSchema();
       await customStatement('PRAGMA user_version=$schemaVersion');
     }),
     onUpgrade: (m, from, to) async {
-      if (from < 1 || from > 5 || to != 6) {
+      if (from < 1 || from > 6 || to != 7) {
         throw StateError('Unsupported database version');
       }
       await transaction(() async {
@@ -129,7 +148,8 @@ class AppDatabase extends _$AppDatabase {
         }
         if (from < 4) await createSyncSchema(this);
         if (from < 5) await m.createTable(expenseReminders);
-        await _quickEntrySchema();
+        if (from < 6) await _quickEntrySchema();
+        await _planningSchema();
         await customStatement('PRAGMA user_version=$schemaVersion');
       });
     },

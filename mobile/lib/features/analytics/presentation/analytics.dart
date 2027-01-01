@@ -5,6 +5,7 @@ import '../../../core/widgets/surfaces.dart';
 import '../../ledger/presentation/common.dart';
 import '../domain/report.dart';
 import 'providers.dart';
+import '../../planning/presentation/review.dart';
 import 'categories.dart';
 import 'trends.dart';
 
@@ -86,6 +87,15 @@ class _AnalyticsState extends ConsumerState<Analytics>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        FilledButton.tonalIcon(
+          onPressed: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).push(MaterialPageRoute<void>(builder: (_) => const PlanReview())),
+          icon: const Icon(Icons.savings_outlined),
+          label: const Text('Plan & review'),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () async {
             final choice = await showModalBottomSheet<Period>(

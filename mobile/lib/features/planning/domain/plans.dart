@@ -74,6 +74,10 @@ class Rule {
     this.end,
     this.active = true,
     this.reminder = false,
+    this.label = '',
+    this.subscription = false,
+    this.leadDays = 0,
+    this.updatedAt = 0,
   });
   final String id, account, category;
   final EntryKind kind;
@@ -81,12 +85,40 @@ class Rule {
   final Frequency frequency;
   final DateTime start, due;
   final DateTime? end;
-  final bool active, reminder;
+  final bool active, reminder, subscription;
+  final String label;
+  final int leadDays, updatedAt;
+  // Only fall back if this occurrence was configured after its alert time.
+  // Checking against the current time would re-arm delivered alerts on restart.
+  DateTime reminderDate(Book b) {
+    final day = reminderDay;
+    return b.date(day.year, day.month, day.day, 9).millisecondsSinceEpoch >
+            updatedAt
+        ? day
+        : due;
+  }
+
+  DateTime get reminderDay => due.subtract(Duration(days: leadDays));
+  bool get bill => kind == EntryKind.expense && active && !finished;
   bool get finished => end != null && due.isAfter(end!);
   DateTime get next => advance(due, start.day, frequency);
 }
 
+class SavingsGoal {
+  const SavingsGoal(this.id, this.name, this.target, this.saved, this.deadline);
+  final String id, name;
+  final int target, saved;
+  final DateTime? deadline;
+  int get percent => complete
+      ? 100
+      : (BigInt.from(saved) * BigInt.from(100) ~/ BigInt.from(target)).toInt();
+  bool get complete => saved >= target;
+}
+
 abstract interface class Plans {
+  Future<List<SavingsGoal>> goals(Book b);
+  Future<void> saveGoal(Book b, SavingsGoal goal);
+  Future<void> removeGoal(Book b, String id);
   Stream<List<PlanBudget>> budgets(Book b);
   Stream<List<Rule>> rules(Book b);
   Future<void> budget(

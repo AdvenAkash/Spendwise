@@ -137,8 +137,80 @@ class LocalPlans implements Plans {
     }
   }
 
-  Rule _map(sql.RecurringRule r) => Rule(
+  @override
+  Future<List<SavingsGoal>> goals(Book b) async {
+    final rows = await db
+        .customSelect(
+          'SELECT * FROM savings_goals WHERE user_id=? AND currency=? ORDER BY saved>=target, deadline IS NULL, deadline, name COLLATE NOCASE',
+          variables: [
+            Variable.withString(await owner),
+            Variable.withString(b.currency.code),
+          ],
+        )
+        .get();
+    return rows.map((r) {
+      final d = r.readNullable<String>('deadline');
+      return SavingsGoal(
+        r.read<String>('id'),
+        r.read<String>('name'),
+        r.read<int>('target'),
+        r.read<int>('saved'),
+        d == null ? null : calendar(d),
+      );
+    }).toList();
+  }
+
+  @override
+  Future<void> saveGoal(Book b, SavingsGoal g) async {
+    final name = g.name.trim();
+    if (name.isEmpty || name.length > 50 || g.target <= 0 || g.saved < 0) {
+      throw const FormatException(
+        'Enter a name, a positive target and a non-negative saved amount.',
+      );
+    }
+    final values = [
+      name,
+      g.target,
+      g.saved,
+      g.deadline == null ? null : isoDay(g.deadline!),
+      g.id.isEmpty ? uuid.v4() : g.id,
+      await owner,
+      b.currency.code,
+    ];
+    if (g.id.isEmpty) {
+      await db.customStatement(
+        'INSERT INTO savings_goals(name,target,saved,deadline,id,user_id,currency) VALUES(?,?,?,?,?,?,?)',
+        values,
+      );
+    } else {
+      await db.transaction(() async {
+        await db.customStatement(
+          'UPDATE savings_goals SET name=?,target=?,saved=?,deadline=? WHERE id=? AND user_id=? AND currency=?',
+          values,
+        );
+        if ((await db.customSelect('SELECT changes() AS n').getSingle())
+                .read<int>('n') !=
+            1) {
+          throw const FormatException('Goal unavailable.');
+        }
+      });
+    }
+  }
+
+  @override
+  Future<void> removeGoal(Book b, String id) async {
+    await db.customStatement(
+      'DELETE FROM savings_goals WHERE id=? AND user_id=? AND currency=?',
+      [id, await owner, b.currency.code],
+    );
+  }
+
+  Rule _map(sql.RecurringRule r, [QueryRow? details]) => Rule(
+    label: details?.readNullable<String>('label') ?? '',
+    subscription: details?.readNullable<int>('subscription') == 1,
+    leadDays: details?.readNullable<int>('lead_days') ?? 0,
     id: r.id,
+    updatedAt: r.updatedAt,
     account: r.accountId,
     category: r.categoryId,
     kind: EntryKind.values.byName(r.transactionType),
@@ -153,10 +225,20 @@ class LocalPlans implements Plans {
   @override
   Stream<List<Rule>> rules(Book b) async* {
     final user = await owner;
-    final q = db.select(db.recurringRules)
-      ..where((r) => r.userId.equals(user) & r.currency.equals(b.currency.code))
-      ..orderBy([(r) => OrderingTerm.asc(r.nextDueDate)]);
-    yield* q.watch().map((rows) => rows.map(_map).toList());
+    final q = db.customSelect(
+      '''SELECT r.*,d.label,d.subscription,d.lead_days FROM recurring_rules r
+ LEFT JOIN rule_details d ON d.rule_id=r.id WHERE r.user_id=? AND r.currency=? ORDER BY r.next_due_date''',
+      variables: [
+        Variable.withString(user),
+        Variable.withString(b.currency.code),
+      ],
+      readsFrom: {db.recurringRules},
+    );
+    yield* q.watch().map(
+      (rows) => [
+        for (final row in rows) _map(db.recurringRules.map(row.data), row),
+      ],
+    );
   }
 
   Future<void> _validate(String user, Rule r, Currency currency) async {
@@ -195,6 +277,14 @@ class LocalPlans implements Plans {
   Future<void> saveRule(Book b, Rule value) => db.transaction(() async {
     final user = await owner;
     await _validate(user, value, b.currency);
+    if (value.label.trim().length > 50 ||
+        (value.subscription && value.kind != EntryKind.expense) ||
+        !const [0, 1, 3, 7].contains(value.leadDays)) {
+      throw const FormatException(
+        'Check the name, subscription type and reminder.',
+      );
+    }
+    final id = value.id.isEmpty ? uuid.v4() : value.id;
     final data = sql.RecurringRulesCompanion(
       accountId: Value(value.account),
       categoryId: Value(value.category),
@@ -213,7 +303,7 @@ class LocalPlans implements Plans {
           .into(db.recurringRules)
           .insert(
             data.copyWith(
-              id: Value(uuid.v4()),
+              id: Value(id),
               userId: Value(user),
               currency: Value(b.currency.code),
               createdAt: Value(now),
@@ -246,6 +336,10 @@ class LocalPlans implements Plans {
               .write(data);
       if (changed != 1) throw const FormatException('Rule unavailable.');
     }
+    await db.customStatement(
+      'INSERT OR REPLACE INTO rule_details(rule_id,label,subscription,lead_days) VALUES(?,?,?,?)',
+      [id, value.label.trim(), value.subscription ? 1 : 0, value.leadDays],
+    );
   });
   @override
   Future<void> pause(Rule rule, bool paused) async {

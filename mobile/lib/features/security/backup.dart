@@ -19,6 +19,8 @@ const tables = [
   'expense_reminders',
   'favourite_categories',
   'entry_templates',
+  'savings_goals',
+  'rule_details',
 ];
 typedef Snapshot = Map<String, List<Map<String, dynamic>>>;
 const maxBackupBytes = 32 * 1024 * 1024;
@@ -27,7 +29,7 @@ const _magic = 'SPENDWISE-1:';
 Future<({Uint8List bytes, String key})> seal(Snapshot data) async {
   final cipher = AesGcm.with256bits();
   final key = await cipher.newSecretKey();
-  final payload = utf8.encode(jsonEncode({'schema': 6, 'data': data}));
+  final payload = utf8.encode(jsonEncode({'schema': 7, 'data': data}));
   if (payload.length + 64 > maxBackupBytes) {
     throw const FormatException('Backup exceeds 32 MB.');
   }
@@ -61,12 +63,17 @@ Future<Snapshot> unseal((Uint8List, String) input) async {
     );
     final decoded = jsonDecode(utf8.decode(plain));
     final version = decoded['schema'];
-    if (version != 5 && version != 6) throw const FormatException();
+    if (version != 5 && version != 6 && version != 7) {
+      throw const FormatException();
+    }
     return {
       for (final name in tables)
         name:
-            version == 5 &&
-                (name == 'favourite_categories' || name == 'entry_templates')
+            version != 7 &&
+                    (name == 'savings_goals' || name == 'rule_details') ||
+                version == 5 &&
+                    (name == 'favourite_categories' ||
+                        name == 'entry_templates')
             ? <Map<String, dynamic>>[]
             : (decoded['data'][name] as List).cast<Map<String, dynamic>>(),
     };
@@ -99,6 +106,7 @@ Future<void> restore(AppDatabase db, Snapshot data) => db.transaction(() async {
     'sync_state',
     'accounts',
     'transactions',
+    'savings_goals',
     'budgets',
     'recurring_rules',
   ]) {

@@ -8,6 +8,11 @@ export '../domain/plans.dart';
 final plansProvider = Provider<Plans>(
   (ref) => LocalPlans(ref.watch(databaseProvider)),
 );
+final goalsProvider = FutureProvider.autoDispose
+    .family<List<SavingsGoal>, Book>(
+      (ref, b) => ref.watch(plansProvider).goals(b),
+      retry: (_, _) => null,
+    );
 final alertsProvider = Provider((ref) => Alerts());
 final budgetsProvider = StreamProvider.autoDispose
     .family<List<PlanBudget>, Book>(

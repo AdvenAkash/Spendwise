@@ -185,6 +185,9 @@ class _PlanningState extends ConsumerState<Planning> {
     var due = old?.due ?? today(b);
     var end = old?.end;
     var reminder = old?.reminder ?? false;
+    var lead = old?.leadDays ?? 0;
+    var subscription = old?.subscription ?? false;
+    var label = old?.label ?? '';
     final store = ref.read(plansProvider);
     final alerts = ref.read(alertsProvider);
     editor(
@@ -239,6 +242,14 @@ class _PlanningState extends ConsumerState<Planning> {
             for (final f in Frequency.values)
               f: toBeginningOfSentenceCase(f.name),
           }, (v) => refresh(() => frequency = v)),
+          field('Name (optional)', label, (v) => label = v),
+          if (kind == EntryKind.expense)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Track as subscription'),
+              value: subscription,
+              onChanged: (v) => refresh(() => subscription = v),
+            ),
           date('Next due', due, (v) => due = v),
           date('End date', end, (v) => end = v),
           if (end != null)
@@ -251,8 +262,17 @@ class _PlanningState extends ConsumerState<Planning> {
             value: reminder,
             onChanged: (v) => refresh(() => reminder = v),
             title: const Text('Remind me at 9 am'),
-            subtitle: Text('Next due date · ${b.zone.name}'),
+            subtitle: Text(
+              'Due day if advance notice has passed · ${b.zone.name}',
+            ),
           ),
+          if (reminder)
+            pick('Reminder', lead, {
+              0: 'On due date',
+              1: '1 day before',
+              3: '3 days before',
+              7: '7 days before',
+            }, (v) => refresh(() => lead = v)),
           const Text(
             'You’ll confirm each occurrence before it is added to your ledger.',
           ),
@@ -278,6 +298,9 @@ class _PlanningState extends ConsumerState<Planning> {
           end: end,
           active: old?.active ?? true,
           reminder: reminder,
+          label: label.trim(),
+          subscription: kind == EntryKind.expense && subscription,
+          leadDays: lead,
         );
         await store.saveRule(b, rule);
         if (old?.reminder == true && !reminder) await alerts.schedule(b, rule);
@@ -305,7 +328,9 @@ class _PlanningState extends ConsumerState<Planning> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  b.category(r.category)?.name ?? 'Category',
+                  r.label.isNotEmpty
+                      ? r.label
+                      : b.category(r.category)?.name ?? 'Category',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
