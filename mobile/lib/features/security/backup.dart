@@ -17,6 +17,8 @@ const tables = [
   'budgets',
   'budget_receipts',
   'expense_reminders',
+  'favourite_categories',
+  'entry_templates',
 ];
 typedef Snapshot = Map<String, List<Map<String, dynamic>>>;
 const maxBackupBytes = 32 * 1024 * 1024;
@@ -25,7 +27,7 @@ const _magic = 'SPENDWISE-1:';
 Future<({Uint8List bytes, String key})> seal(Snapshot data) async {
   final cipher = AesGcm.with256bits();
   final key = await cipher.newSecretKey();
-  final payload = utf8.encode(jsonEncode({'schema': 5, 'data': data}));
+  final payload = utf8.encode(jsonEncode({'schema': 6, 'data': data}));
   if (payload.length + 64 > maxBackupBytes) {
     throw const FormatException('Backup exceeds 32 MB.');
   }
@@ -58,10 +60,15 @@ Future<Snapshot> unseal((Uint8List, String) input) async {
       aad: utf8.encode(_magic),
     );
     final decoded = jsonDecode(utf8.decode(plain));
-    if (decoded['schema'] != 5) throw const FormatException();
+    final version = decoded['schema'];
+    if (version != 5 && version != 6) throw const FormatException();
     return {
       for (final name in tables)
-        name: (decoded['data'][name] as List).cast<Map<String, dynamic>>(),
+        name:
+            version == 5 &&
+                (name == 'favourite_categories' || name == 'entry_templates')
+            ? <Map<String, dynamic>>[]
+            : (decoded['data'][name] as List).cast<Map<String, dynamic>>(),
     };
   } catch (_) {
     throw const FormatException('Incorrect recovery key or invalid backup.');

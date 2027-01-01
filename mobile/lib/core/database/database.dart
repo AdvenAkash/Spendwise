@@ -29,7 +29,31 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
+
+  Future<void> _quickEntrySchema() async {
+    await customStatement(
+      '''CREATE TABLE IF NOT EXISTS favourite_categories(
+      category_id TEXT PRIMARY KEY NOT NULL REFERENCES categories(id) ON DELETE CASCADE)''',
+    );
+    await customStatement('''CREATE TABLE IF NOT EXISTS entry_templates(
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL REFERENCES profiles(id),
+      name TEXT NOT NULL COLLATE NOCASE CHECK(length(trim(name)) BETWEEN 1 AND 50),
+      account_id TEXT NOT NULL, destination_account_id TEXT, category_id TEXT,
+      transaction_type TEXT NOT NULL CHECK(transaction_type IN ('expense','income','transfer')),
+      amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0),
+      currency TEXT NOT NULL, title TEXT NOT NULL, notes TEXT NOT NULL, payment_method TEXT NOT NULL,
+      tags TEXT NOT NULL,
+      CHECK((transaction_type='transfer' AND destination_account_id IS NOT NULL AND
+        destination_account_id<>account_id AND category_id IS NULL) OR
+        (transaction_type<>'transfer' AND destination_account_id IS NULL)),
+      UNIQUE(user_id,currency,name),
+      FOREIGN KEY(user_id,account_id,currency) REFERENCES accounts(user_id,id,currency),
+      FOREIGN KEY(user_id,destination_account_id,currency) REFERENCES accounts(user_id,id,currency),
+      FOREIGN KEY(user_id,category_id,transaction_type) REFERENCES categories(user_id,id,transaction_type)
+    )''');
+  }
 
   Future<void> _seed() async {
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -84,10 +108,11 @@ class AppDatabase extends _$AppDatabase {
       );
       await _seed();
       await createSyncSchema(this);
+      await _quickEntrySchema();
       await customStatement('PRAGMA user_version=$schemaVersion');
     }),
     onUpgrade: (m, from, to) async {
-      if (from < 1 || from > 4 || to != 5) {
+      if (from < 1 || from > 5 || to != 6) {
         throw StateError('Unsupported database version');
       }
       await transaction(() async {
@@ -103,7 +128,9 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(budgetReceipts);
         }
         if (from < 4) await createSyncSchema(this);
-        await m.createTable(expenseReminders);
+        if (from < 5) await m.createTable(expenseReminders);
+        await _quickEntrySchema();
+        await customStatement('PRAGMA user_version=$schemaVersion');
       });
     },
     beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),

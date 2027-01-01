@@ -183,9 +183,29 @@ void manage(BuildContext context, {bool categories = false}) {
                               '${c.kind.name}${c.archived ? ' · Archived' : ''}',
                             ),
                             onTap: () => editCategory(context, ledger, c),
-                            trailing: i == 0
-                                ? null
-                                : IconButton(
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!c.archived || b.favourites.contains(c.id))
+                                  IconButton(
+                                    tooltip: b.favourites.contains(c.id)
+                                        ? 'Unfavourite ${c.name}'
+                                        : 'Favourite ${c.name}',
+                                    icon: Icon(
+                                      b.favourites.contains(c.id)
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                    ),
+                                    onPressed: () => attempt(
+                                      context,
+                                      () => ledger.favourite(
+                                        c.id,
+                                        !b.favourites.contains(c.id),
+                                      ),
+                                    ),
+                                  ),
+                                if (i != 0)
+                                  IconButton(
                                     tooltip: 'Move up',
                                     icon: const Icon(Icons.arrow_upward),
                                     onPressed: () => attempt(
@@ -197,6 +217,8 @@ void manage(BuildContext context, {bool categories = false}) {
                                       ),
                                     ),
                                   ),
+                              ],
+                            ),
                           )
                       else
                         for (final a in b.accounts)

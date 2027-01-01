@@ -1,4 +1,6 @@
 import 'package:spendwise/features/analytics/domain/report.dart';
+import 'package:spendwise/features/transactions/domain/calculator.dart';
+import 'package:spendwise/features/security/backup.dart' as backups;
 import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,29 @@ import 'package:spendwise/features/settings/presentation/personalization.dart';
 
 void main() {
   setUpAll(tz.initializeTimeZones);
+  test(
+    'calculator keeps exact fractions until the final currency rounding',
+    () {
+      expect(calculateAmount('0.1+0.2', Currency.inr).minor, 30);
+      expect(calculateAmount('2+3×4−5÷2', Currency.inr).minor, 1150);
+      expect(calculateAmount('1÷3×3', Currency.kwd).minor, 1000);
+      expect(calculateAmount('5/2', Currency.jpy).minor, 3);
+      expect(
+        calculateAmount('90071992547409.91+0.01', Currency.usd).minor,
+        9007199254740992,
+      );
+      for (final bad in [
+        '1/0',
+        '2+',
+        '3-3',
+        '0',
+        '1.1.2',
+        '9223372036854775808',
+      ]) {
+        expect(() => calculateAmount(bad, Currency.inr), throwsFormatException);
+      }
+    },
+  );
   setUpAll(() => initializeDateFormatting());
   test('widget shares only opted-in formatted monthly totals', () {
     Book sample(bool hidden) =>
@@ -50,7 +75,7 @@ void main() {
       expect(masked.containsKey('expense'), isFalse);
     }
   });
-  for (final version in [1, 2, 3, 4]) {
+  for (final version in [1, 2, 3, 4, 5]) {
     test(
       'v$version upgrade keeps local owner, theme and account balances',
       () async {
@@ -88,7 +113,11 @@ void main() {
           );
           await repo.hide(true);
         }
-        await original.customStatement('DROP TABLE expense_reminders');
+        await original.customStatement('DROP TABLE entry_templates');
+        await original.customStatement('DROP TABLE favourite_categories');
+        if (version < 5) {
+          await original.customStatement('DROP TABLE expense_reminders');
+        }
         if (version < 4) {
           for (final t
               in await original
@@ -190,6 +219,54 @@ void main() {
       title: 'Lunch',
       notes: 'Meet up',
       tags: ['Work', 'work'],
+    );
+    test(
+      'template snapshots and favourites survive encrypted restore without posting',
+      () async {
+        await ledger.favourite(food, true);
+        expect((await read()).favourites, contains(food));
+        await ledger.saveTemplate('Lunch', entry(EntryKind.expense, 1299));
+        await ledger.saveTemplate('Pay card', entry(EntryKind.transfer, 2000));
+        await expectLater(
+          ledger.saveTemplate(' lunch ', entry(EntryKind.income, 5)),
+          throwsFormatException,
+        );
+        expect((await read()).total, BigInt.from(8000));
+        final backup = await backups.seal(await backups.snapshot(db));
+        final other = sql.AppDatabase(NativeDatabase.memory());
+        addTearDown(other.close);
+        await backups.restore(
+          other,
+          await backups.unseal((backup.bytes, backup.key)),
+        );
+        final restored = LocalLedger(other);
+        final entries = await restored.templates();
+        expect((await restored.watch(null).first).favourites, contains(food));
+        expect(entries.first.entry.amount.minor, 1299);
+        expect(entries.last.entry.destinationId, card);
+        expect(entries.first.entry.tags, ['Work', 'work']);
+        await restored.removeTemplate(entries.first.id);
+        expect(await restored.templates(), hasLength(1));
+        await ledger.favourite(food, false);
+        expect((await read()).favourites, isEmpty);
+      },
+    );
+    test(
+      'calendar uses local days and search matches terms across fields',
+      () async {
+        await ledger.save(entry(EntryKind.transfer, 120));
+        await ledger.save(
+          entry(EntryKind.expense, 105, date: book.date(2024, 3, 1)),
+        );
+        expect(await ledger.activeDays(book, DateTime(2024, 2)).first, {29});
+        expect(await ledger.activeDays(book, DateTime(2024, 3)).first, {1});
+        final hits = await ledger
+            .history(const HistoryQuery(search: 'card WORK bank'))
+            .first;
+        expect(hits.single.kind, EntryKind.transfer);
+        await ledger.deleted(hits.single.id, hits.single.version, true);
+        expect(await ledger.activeDays(book, DateTime(2024, 2)).first, isEmpty);
+      },
     );
     test(
       'defaults, liability repayment, leap day and previous month comparison',

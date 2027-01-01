@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../ledger/presentation/common.dart';
 import '../../ledger/presentation/manage.dart';
+import 'quick_entry.dart';
 
 class NewEntry extends ConsumerWidget {
   const NewEntry({super.key});
@@ -53,6 +54,7 @@ Future<void> editEntry(
       method = entry?.method ?? '',
       tags = entry?.tags.join(', ') ?? '';
   bool all = false;
+  int amountRevision = 0, detailsRevision = 0;
   await editor(
     context,
     old != null
@@ -61,13 +63,17 @@ Future<void> editEntry(
         ? 'Duplicate transaction'
         : 'New transaction',
     (ctx, refresh) {
-      final choices = b.categories
+      final eligible = b.categories
           .where(
             (c) =>
                 c.kind.name == kind.name &&
                 (!c.archived || c.id == old?.categoryId),
           )
           .toList();
+      final choices = [
+        ...eligible.where((c) => b.favourites.contains(c.id)),
+        ...eligible.where((c) => !b.favourites.contains(c.id)),
+      ];
       if (!choices.any((c) => c.id == category)) category = null;
       final visible = all ? choices : choices.take(6).toList();
       if (category != null && !visible.any((c) => c.id == category)) {
@@ -83,6 +89,54 @@ Future<void> editEntry(
           amount: true,
           focus: true,
           length: 24,
+          key: ValueKey(amountRevision),
+          suffix: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Calculator',
+                icon: const Icon(Icons.calculate_outlined),
+                onPressed: () async {
+                  FocusScope.of(ctx).unfocus();
+                  final value = await calculator(ctx, amount, b.currency);
+                  if (value != null && ctx.mounted) {
+                    refresh(() {
+                      amount = value;
+                      amountRevision++;
+                    });
+                  }
+                },
+              ),
+              if (entry == null)
+                IconButton(
+                  tooltip: 'Templates',
+                  icon: const Icon(Icons.bookmarks_outlined),
+                  onPressed: () => attempt(ctx, () async {
+                    FocusScope.of(ctx).unfocus();
+                    final draft = await chooseTemplate(ctx, ledger, b);
+                    if (draft == null || !ctx.mounted) return;
+                    refresh(() {
+                      source = draft.accountId;
+                      destination = draft.destinationId;
+                      kind = draft.kind;
+                      category = draft.categoryId;
+                      amount = decimal(
+                        BigInt.from(draft.amount.minor),
+                        b.currency,
+                      );
+                      title = draft.title;
+                      notes = draft.notes;
+                      method = draft.method;
+                      tags = draft.tags.join(', ');
+                      when = b.local(DateTime.now());
+                      all = false;
+                      amountRevision++;
+                      detailsRevision++;
+                    });
+                  }),
+                ),
+            ],
+          ),
         ),
         pick(
           kind == EntryKind.transfer ? 'From' : 'Account',
@@ -189,6 +243,7 @@ Future<void> editEntry(
           ],
         ),
         ExpansionTile(
+          key: ValueKey('details-$detailsRevision'),
           title: const Text('More details'),
           maintainState: true,
           children: [
@@ -245,7 +300,8 @@ Future<void> editEntry(
 }
 
 class EntryTile extends ConsumerWidget {
-  const EntryTile(this.b, this.e, {super.key});
+  const EntryTile(this.b, this.e, {super.key, this.swipeActions = false});
+  final bool swipeActions;
   final Book b;
   final LedgerEntry e;
   @override
@@ -262,6 +318,55 @@ class EntryTile extends ConsumerWidget {
         (e.destinationId == null ? '' : ' → ${b.accountName(e.destinationId)}');
     final ledger = ref.read(ledgerProvider);
     void open() => editEntry(context, ledger, b, entry: e);
+    Future<void> remove() async {
+      final messenger = ScaffoldMessenger.of(context);
+      await attempt(context, () async {
+        await ledger.deleted(e.id, e.version, true);
+        if (!messenger.mounted) return;
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
+          SnackBar(
+            content: const Text('Transaction deleted'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                try {
+                  await ledger.deleted(e.id, e.version + 1, false);
+                } catch (e) {
+                  if (messenger.mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(errorText(e))),
+                    );
+                  }
+                }
+              },
+            ),
+          ),
+        );
+      });
+    }
+
+    Future<void> confirmRemove() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Delete transaction?'),
+          content: Text(e.title.isEmpty ? c?.name ?? kinds[e.kind]! : e.title),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true && context.mounted) await remove();
+    }
+
     return Material(
       color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(16),
@@ -272,7 +377,14 @@ class EntryTile extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(12, 14, 0, 14),
           child: Row(
             children: [
-              badge(c),
+              if (swipeActions)
+                _SwipeBadge(
+                  onEdit: open,
+                  onDelete: confirmRemove,
+                  child: badge(c),
+                )
+              else
+                badge(c),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -295,52 +407,92 @@ class EntryTile extends ConsumerWidget {
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
-                tooltip: 'Transaction actions',
-                itemBuilder: (_) => [
-                  for (final label in ['Edit', 'Duplicate', 'Delete'])
-                    PopupMenuItem(value: label, child: Text(label)),
-                ],
-                onSelected: (action) async {
-                  if (action != 'Delete') {
-                    await editEntry(
-                      context,
-                      ledger,
-                      b,
-                      entry: e,
-                      duplicate: action == 'Duplicate',
-                    );
-                    return;
-                  }
-                  final messenger = ScaffoldMessenger.of(context);
-                  await attempt(context, () async {
-                    await ledger.deleted(e.id, e.version, true);
-                    if (!messenger.mounted) return;
-                    messenger.clearSnackBars();
-                    messenger.showSnackBar(
-                      SnackBar(
-                        content: const Text('Transaction deleted'),
-                        action: SnackBarAction(
-                          label: 'Undo',
-                          onPressed: () async {
-                            try {
-                              await ledger.deleted(e.id, e.version + 1, false);
-                            } catch (e) {
-                              if (messenger.mounted) {
-                                messenger.showSnackBar(
-                                  SnackBar(content: Text(errorText(e))),
-                                );
-                              }
-                            }
-                          },
-                        ),
-                      ),
-                    );
-                  });
-                },
+              _SwipeBadge(
+                onEdit: open,
+                onDelete: confirmRemove,
+                enabled: swipeActions,
+                child: PopupMenuButton<String>(
+                  tooltip: 'Transaction actions',
+                  itemBuilder: (_) => [
+                    for (final label in [
+                      'Edit',
+                      'Duplicate',
+                      'Save as template',
+                      'Delete',
+                    ])
+                      PopupMenuItem(value: label, child: Text(label)),
+                  ],
+                  onSelected: (action) async {
+                    if (action == 'Save as template') {
+                      await saveAsTemplate(context, ledger, e);
+                      return;
+                    }
+                    if (action != 'Delete') {
+                      await editEntry(
+                        context,
+                        ledger,
+                        b,
+                        entry: e,
+                        duplicate: action == 'Duplicate',
+                      );
+                      return;
+                    }
+                    await remove();
+                  },
+                ),
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// Reserve the icons for swipe actions. The body still switches tabs.
+class _SwipeBadge extends StatefulWidget {
+  const _SwipeBadge({
+    required this.onEdit,
+    required this.onDelete,
+    required this.child,
+    this.enabled = true,
+  });
+  final VoidCallback onEdit, onDelete;
+  final Widget child;
+  final bool enabled;
+  @override
+  State<_SwipeBadge> createState() => _SwipeBadgeState();
+}
+
+class _SwipeBadgeState extends State<_SwipeBadge> {
+  double distance = 0;
+  void clear() => setState(() => distance = 0);
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onHorizontalDragStart: (_) => clear(),
+      onHorizontalDragUpdate: (d) => setState(() => distance += d.delta.dx),
+      onHorizontalDragCancel: clear,
+      onHorizontalDragEnd: (_) {
+        final dx = distance;
+        clear();
+        if (dx.abs() >= 48) (dx > 0 ? widget.onEdit : widget.onDelete)();
+      },
+      child: SizedBox.square(
+        dimension: 48,
+        child: Center(
+          child: distance.abs() < 12
+              ? widget.child
+              : Icon(
+                  distance > 0 ? Icons.edit_outlined : Icons.delete_outline,
+                  size: distance.abs() >= 48 ? 28 : 20,
+                  color: distance > 0
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.error,
+                ),
         ),
       ),
     );

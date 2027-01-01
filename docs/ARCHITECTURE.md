@@ -49,3 +49,8 @@ The Settings editor validates one to three distinct times. ExpenseReminderServic
 
 ## Android privacy boundary
 A FlutterFragmentActivity owns AndroidX biometric authentication, optional FLAG_SECURE and a native shield on pause, cold start and two minutes of inactivity when locking is enabled. Android 13+ also disables recents screenshots. Authentication uses Android device credentials or biometrics. No app-specific PIN is stored. Locking hides the UI, while the SQLCipher key is accessible to the running app independently of authentication. The security controls and update preferences remain on the device. GitHub updates require digest and Android package checks before saving, then Android handles installation.
+
+## Phase 9 quick entry and history
+The calculator returns a Money value using integer arithmetic. A template fills the same editor used for new manual entries. The editor validates the final draft and writes only on Save. Category favourites sort ahead of other quick picks without changing the underlying category order.
+
+History combines space-separated search terms across the title, notes, category, type, source and destination account, payment method and tags. Terms are bound SQL parameters. Calendar markers show activity across the active currency regardless of other filters. Selecting a day adds a ledger-time-zone date range to the current history query. Start a swipe on the category icon toward the right to edit or on the action menu toward the left to confirm deletion. The tap menu and undo remain available.

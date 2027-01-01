@@ -1,4 +1,7 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:cryptography/cryptography.dart';
 import 'package:drift/native.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +10,30 @@ import 'package:spendwise/core/database/database.dart';
 import 'package:spendwise/features/security/backup.dart';
 
 void main() {
+  test('restore a v5 encrypted backup with empty quick entry tables', () async {
+    final source = AppDatabase(NativeDatabase.memory());
+    final target = AppDatabase(NativeDatabase.memory());
+    addTearDown(source.close);
+    addTearDown(target.close);
+    final original = await snapshot(source);
+    final legacy = {...original}
+      ..remove('entry_templates')
+      ..remove('favourite_categories');
+    final cipher = AesGcm.with256bits();
+    final key = await cipher.newSecretKey();
+    final header = utf8.encode('SPENDWISE-1:');
+    final box = await cipher.encrypt(
+      utf8.encode(jsonEncode({'schema': 5, 'data': legacy})),
+      secretKey: key,
+      aad: header,
+    );
+    final decoded = await unseal((
+      Uint8List.fromList([...header, ...box.concatenation()]),
+      base64Url.encode(await key.extractBytes()),
+    ));
+    await restore(target, decoded);
+    expect(await snapshot(target), original);
+  });
   test(
     'resume interrupted initialization without duplicating the owner',
     () async {

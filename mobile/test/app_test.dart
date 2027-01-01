@@ -289,6 +289,91 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('favouriting a category moves it to the front of quick entry', (
+    tester,
+  ) async {
+    await start(tester, TestSettings());
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder.first);
+      await tester.pumpAndSettle();
+      await tester.tap(finder.first);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Add account'));
+    await tester.enterText(find.byType(TextFormField).first, 'Wallet');
+    await tap(find.text('Save'));
+    await tap(find.text('Categories'));
+    await tap(find.byTooltip('Favourite Groceries'));
+    expect(find.byTooltip('Unfavourite Groceries'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tap(find.byTooltip('New transaction'));
+    final grocery = tester.getTopLeft(find.text('Groceries'));
+    final food = tester.getTopLeft(find.text('Food and Dining'));
+    expect(grocery.dy < food.dy || grocery.dx < food.dx, isTrue);
+    await finish(tester);
+  });
+
+  testWidgets('calculator, reusable draft, calendar and history icon swipes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester, TestSettings());
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder.first);
+      await tester.pumpAndSettle();
+      await tester.tap(finder.first);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Add account'));
+    await tester.enterText(find.byType(TextFormField).first, 'Travel');
+    await tap(find.text('Save'));
+    await tap(find.byTooltip('New transaction'));
+    await tap(find.byTooltip('Calculator'));
+    for (final key in ['6', '×', '7', 'Use amount']) {
+      await tap(find.text(key));
+    }
+    expect(find.text('42.00'), findsOneWidget);
+    await tap(find.text('Food and Dining'));
+    await tap(find.text('Save'));
+    await tap(find.byTooltip('Transaction actions'));
+    await tap(find.text('Save as template'));
+    await tester.enterText(find.byType(TextFormField).first, 'Snack');
+    await tap(find.text('Save'));
+    await tap(find.byTooltip('New transaction'));
+    await tap(find.byTooltip('Templates'));
+    await tap(find.text('Snack'));
+    expect(find.text('42.00'), findsOneWidget);
+    await tap(find.text('Save'));
+    expect(find.text('−₹84.00'), findsOneWidget);
+    await tap(find.text('View all'));
+    await tap(find.byTooltip('Calendar'));
+    expect(find.text('Dots mark days with transactions.'), findsOneWidget);
+    final today = DateTime.now().toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
+    await tap(find.text('${today.day}'));
+    expect(find.byTooltip('Transaction actions'), findsNWidgets(2));
+    await tester.drag(find.byType(CircleAvatar).first, const Offset(150, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit transaction'), findsOneWidget);
+    Navigator.pop(tester.element(find.text('Edit transaction')));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byTooltip('Transaction actions').first,
+      const Offset(-150, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Delete transaction?'), findsOneWidget);
+    await tap(find.text('Cancel'));
+    expect(find.byTooltip('Transaction actions'), findsNWidgets(2));
+    await finish(tester);
+  });
+
   testWidgets('create account, quick expense, delete and undo', (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
@@ -382,7 +467,11 @@ void main() {
     await tap('Recurring');
     await tap('Add rule');
     await tester.enterText(find.byType(TextFormField).first, '80');
-    await tap('Category');
+    final categoryPicker = find.byKey(const ValueKey('picker:Category'));
+    await tester.ensureVisible(categoryPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(categoryPicker);
+    await tester.pumpAndSettle();
     await tap('Food and Dining');
     await tap('Save');
     await tap('Confirm & record');

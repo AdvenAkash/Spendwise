@@ -76,6 +76,7 @@ class Book {
   final balances = <String, BigInt>{};
   final spending = <String, BigInt>{};
   final recentCategories = <EntryKind, String>{};
+  final favourites = <String>{};
   String? recentAccount;
   BigInt income = BigInt.zero, expense = BigInt.zero;
   BigInt previousExpense = BigInt.zero;
@@ -169,7 +170,14 @@ class Book {
   }
 }
 
+typedef EntryTemplate = ({String id, String name, LedgerEntry entry});
+
 abstract interface class Ledger {
+  Future<void> favourite(String id, bool enabled);
+  Future<void> saveTemplate(String name, LedgerEntry entry);
+  Future<List<EntryTemplate>> templates();
+  Future<void> removeTemplate(String id);
+  Stream<Set<int>> activeDays(Book book, DateTime month);
   Stream<Book> watch(DateTime? month, {bool includePostings = false});
   Stream<List<LedgerEntry>> history(HistoryQuery query);
   Future<void> account(Account value);

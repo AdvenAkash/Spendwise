@@ -101,8 +101,11 @@ Widget field(
   ValueChanged<String> change, {
   bool amount = false,
   bool focus = false,
+  Widget? suffix,
+  Key? key,
   int length = 50,
 }) => TextFormField(
+  key: key,
   initialValue: value,
   autofocus: focus,
   onChanged: change,
@@ -115,6 +118,7 @@ Widget field(
       : null,
   decoration: InputDecoration(
     labelText: label,
+    suffixIcon: suffix,
     counterText: '',
     border: const OutlineInputBorder(),
   ),

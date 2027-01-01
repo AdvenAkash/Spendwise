@@ -76,6 +76,15 @@ class LocalLedger implements Ledger {
             row.read('hidden'),
             month ?? tz.TZDateTime.now(zone),
           );
+          final favourites = await db
+              .customSelect(
+                'SELECT category_id FROM favourite_categories JOIN categories ON id=category_id WHERE user_id=?',
+                variables: [Variable.withString(id)],
+              )
+              .get();
+          b.favourites.addAll(
+            favourites.map((r) => r.read<String>('category_id')),
+          );
           for (final a in b.accounts) {
             b.balances[a.id] = BigInt.from(a.openingBalance.minor);
           }
@@ -217,11 +226,17 @@ class LocalLedger implements Ledger {
         q.tag.trim(),
       );
     }
-    if (q.search.trim().isNotEmpty) {
-      filter(
-        "instr(lower(coalesce(t.title,'')||' '||coalesce(t.notes,'')||' '||coalesce(c.name,'')),lower(?))>0",
-        q.search.trim(),
-      );
+    final searching = q.search.trim().isNotEmpty;
+    if (searching) {
+      for (final term in q.search.trim().split(RegExp(r'\s+')).toSet()) {
+        filter(
+          """instr(lower(coalesce(t.title,'')||' '||coalesce(t.notes,'')||' '||
+          coalesce(c.name,'')||' '||src.name||' '||coalesce(dst.name,'')||' '||
+          coalesce(t.payment_method,'')||' '||t.transaction_type||' '||
+          coalesce((SELECT group_concat(tag,' ') FROM entry_tags WHERE transaction_id=t.id),'')),lower(?))>0""",
+          term,
+        );
+      }
     }
     final sort = switch (q.order) {
       Ordering.newest => 't.transaction_date DESC',
@@ -236,6 +251,7 @@ class LocalLedger implements Ledger {
 SELECT t.*, (SELECT group_concat(tag,',') FROM entry_tags g WHERE g.transaction_id=t.id) labels
 FROM preferences s JOIN profiles p ON p.id=s.profile_id JOIN transactions t ON t.user_id=p.id
 LEFT JOIN categories c ON c.id=t.category_id
+${searching ? 'JOIN accounts src ON src.id=t.account_id LEFT JOIN accounts dst ON dst.id=t.destination_account_id' : ''}
 WHERE ${conditions.join(' AND ')}
 ORDER BY $sort,t.id LIMIT ?
 """,
@@ -243,6 +259,7 @@ ORDER BY $sort,t.id LIMIT ?
           readsFrom: {
             db.transactions,
             db.entryTags,
+            if (searching) db.accounts,
             db.categories,
             db.profiles,
             db.preferences,
@@ -274,6 +291,122 @@ ORDER BY $sort,t.id LIMIT ?
             );
           }).toList(),
         );
+  }
+
+  @override
+  Stream<Set<int>> activeDays(Book book, DateTime month) {
+    final first = book.date(month.year, month.month, 1);
+    final end = book.date(month.year, month.month + 1, 1);
+    return db
+        .customSelect(
+          '''SELECT transaction_date FROM transactions
+      WHERE user_id=(SELECT profile_id FROM preferences WHERE singleton=1)
+      AND deleted_at IS NULL AND currency=? AND transaction_date>=? AND transaction_date<?''',
+          variables: [
+            Variable.withString(book.currency.code),
+            Variable.withInt(first.millisecondsSinceEpoch),
+            Variable.withInt(end.millisecondsSinceEpoch),
+          ],
+          readsFrom: {db.transactions, db.preferences},
+        )
+        .watch()
+        .map(
+          (rows) => {
+            for (final r in rows)
+              book
+                  .local(
+                    DateTime.fromMillisecondsSinceEpoch(
+                      r.read<int>('transaction_date'),
+                      isUtc: true,
+                    ),
+                  )
+                  .day,
+          },
+        );
+  }
+
+  @override
+  Future<void> favourite(String id, bool enabled) async {
+    await db.customUpdate(
+      enabled
+          ? '''INSERT OR IGNORE INTO favourite_categories(category_id)
+        SELECT id FROM categories WHERE id=? AND user_id=? AND is_archived=0'''
+          : 'DELETE FROM favourite_categories WHERE category_id=? AND category_id IN (SELECT id FROM categories WHERE user_id=?)',
+      variables: [Variable.withString(id), Variable.withString(await owner)],
+      updates: {db.categories},
+    );
+  }
+
+  @override
+  Future<void> saveTemplate(String name, LedgerEntry entry) =>
+      db.transaction(() async {
+        nameCheck(name);
+        final user = await owner;
+        final count = await db.customUpdate(
+          '''INSERT INTO entry_templates
+      (id,user_id,name,account_id,destination_account_id,category_id,transaction_type,amount_minor,currency,title,notes,payment_method,tags)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,currency,name) DO NOTHING''',
+          variables: [
+            Variable.withString(uuid.v4()),
+            Variable.withString(user),
+            Variable.withString(name.trim()),
+            Variable.withString(entry.accountId),
+            Variable<String>(entry.destinationId),
+            Variable<String>(entry.categoryId),
+            Variable.withString(entry.kind.name),
+            Variable.withInt(entry.amount.minor),
+            Variable.withString(entry.amount.currency.code),
+            Variable.withString(entry.title),
+            Variable.withString(entry.notes),
+            Variable.withString(entry.method),
+            Variable.withString(entry.tags.join(',')),
+          ],
+        );
+        check(count == 1, 'That template name is already in use.');
+      });
+
+  @override
+  Future<List<EntryTemplate>> templates() async {
+    final rows = await db.customSelect('''SELECT x.* FROM entry_templates x
+      JOIN profiles p ON p.id=x.user_id AND p.default_currency=x.currency
+      JOIN preferences s ON s.profile_id=p.id ORDER BY x.name''').get();
+    return [
+      for (final row in rows)
+        (
+          id: row.read<String>('id'),
+          name: row.read<String>('name'),
+          entry: LedgerEntry(
+            id: '',
+            accountId: row.read('account_id'),
+            destinationId: row.readNullable('destination_account_id'),
+            categoryId: row.readNullable('category_id'),
+            kind: EntryKind.values.byName(row.read('transaction_type')),
+            amount: Money(
+              row.read('amount_minor'),
+              Currency.values.byName(
+                row.read<String>('currency').toLowerCase(),
+              ),
+            ),
+            occurredAt: DateTime.now(),
+            title: row.read('title'),
+            notes: row.read('notes'),
+            method: row.read('payment_method'),
+            tags: row
+                .read<String>('tags')
+                .split(',')
+                .where((t) => t.isNotEmpty)
+                .toList(),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> removeTemplate(String id) async {
+    await db.customStatement(
+      'DELETE FROM entry_templates WHERE id=? AND user_id=?',
+      [id, await owner],
+    );
   }
 
   void check(bool valid, String message) {

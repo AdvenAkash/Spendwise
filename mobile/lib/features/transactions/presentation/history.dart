@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../ledger/presentation/common.dart';
 import 'entry.dart';
+import 'history_calendar.dart';
 
 class History extends ConsumerStatefulWidget {
   const History({super.key});
@@ -176,13 +177,34 @@ class _HistoryState extends ConsumerState<History> {
           children: [
             Expanded(
               child: TextField(
+                maxLength: 120,
                 decoration: const InputDecoration(
+                  counterText: '',
                   prefixIcon: Icon(Icons.search),
                   hintText: 'Search transactions',
                   border: OutlineInputBorder(),
                 ),
                 onChanged: _search,
               ),
+            ),
+            IconButton(
+              tooltip: 'Calendar',
+              icon: const Icon(Icons.calendar_month_outlined),
+              onPressed: () async {
+                FocusScope.of(context).unfocus();
+                final day = await historyCalendar(
+                  context,
+                  ref.read(ledgerProvider),
+                  b,
+                  range?.start,
+                );
+                if (!mounted || day == null) return;
+                setState(() {
+                  range = DateTimeRange(start: day, end: day);
+                  limit = 40;
+                  update(b);
+                });
+              },
             ),
             IconButton(
               tooltip: 'Filter & sort',
@@ -200,7 +222,11 @@ class _HistoryState extends ConsumerState<History> {
               limit = 40;
               update(b);
             }),
-            child: const Text('Clear filters'),
+            child: Text(
+              range != null && DateUtils.isSameDay(range!.start, range!.end)
+                  ? '${DateFormat.yMMMd(b.locale).format(range!.start)} · Clear filters'
+                  : 'Clear filters',
+            ),
           ),
         Expanded(
           child: result(visible, (rows) {
@@ -268,7 +294,12 @@ class _HistoryState extends ConsumerState<History> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                       ),
-                    EntryTile(b, rows[i], key: ValueKey(rows[i].id)),
+                    EntryTile(
+                      b,
+                      rows[i],
+                      key: ValueKey(rows[i].id),
+                      swipeActions: true,
+                    ),
                     const SizedBox(height: 8),
                   ],
                 );
