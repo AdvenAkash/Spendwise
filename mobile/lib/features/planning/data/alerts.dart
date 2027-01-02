@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../domain/plans.dart';
+import '../domain/wealth.dart';
 import '../../settings/domain/expense_schedule.dart';
 import '../../ledger/domain/book.dart';
 
@@ -73,6 +74,29 @@ class Alerts {
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }
+  }
+
+  Future<void> card(Book b, CardCycle cycle) async {
+    await initialized;
+    final id = key('card-${cycle.account}');
+    final now = tz.TZDateTime.now(b.zone);
+    final day = calendar(isoDay(now));
+    final due = cycle.nextDue(
+      now.hour >= 9 ? day.add(const Duration(days: 1)) : day,
+    );
+    final time = b.date(due.year, due.month, due.day, 9);
+    if (!cycle.remind) {
+      await plugin.cancel(id);
+      return;
+    }
+    await plugin.zonedSchedule(
+      id,
+      'Credit card reminder',
+      'Check your statement and payment status.',
+      time,
+      details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
   }
 
   Future<void> schedule(Book b, Rule r) async {

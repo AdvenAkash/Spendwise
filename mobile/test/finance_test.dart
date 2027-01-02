@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendwise/features/planning/domain/wealth.dart';
 import 'package:spendwise/features/planning/domain/debt.dart';
 import 'package:spendwise/features/planning/data/finance_store.dart';
 import 'package:spendwise/features/ledger/data/local_ledger.dart';
@@ -9,6 +10,29 @@ import 'package:timezone/data/latest.dart' as tz;
 
 void main() {
   setUpAll(tz.initializeTimeZones);
+  test('credit cycle handles February and cross-month payment windows', () {
+    final c = CardCycle('card', 31, 15, true);
+    expect(c.nextClose(DateTime.utc(2024, 2, 15)), DateTime.utc(2024, 2, 29));
+    expect(c.nextDue(DateTime.utc(2024, 2, 15)), DateTime.utc(2024, 2, 15));
+    expect(c.nextDue(DateTime.utc(2024, 2, 16)), DateTime.utc(2024, 3, 15));
+    expect(() => CardCycle('card', 0, 0, false), throwsFormatException);
+  });
+  test(
+    'net worth treats card debt once and separates loans from receivables',
+    () {
+      final w = Wealth(
+        [BigInt.from(1000), BigInt.from(-200)],
+        [
+          Debt('Sam', DebtType.lent, 100, 0, null),
+          Debt('Alex', DebtType.borrowed, 350, 0, null),
+        ],
+        [Holding('Fund', 400, 500, DateTime.utc(2026))],
+      );
+      expect(w.assets, BigInt.from(1600));
+      expect(w.liabilities, BigInt.from(550));
+      expect(w.net, BigInt.from(1050));
+    },
+  );
   final jan = DateTime.utc(2024, 1, 31);
   final loan = Debt('Bank', DebtType.loan, 1000, 550, jan);
   final payment = (total: 550, interest: 50, day: jan);

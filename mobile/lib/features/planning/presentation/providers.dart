@@ -1,6 +1,8 @@
 import '../../ledger/presentation/providers.dart';
 import '../../settings/presentation/providers.dart' show databaseProvider;
 import '../data/alerts.dart';
+import 'finance.dart';
+import '../domain/wealth.dart';
 import '../data/local_plans.dart';
 import '../domain/plans.dart';
 export '../domain/plans.dart';
@@ -27,8 +29,15 @@ final alertMonitor = FutureProvider.autoDispose<void>((ref) async {
   if (b == null) return;
   final budgets = ref.watch(budgetsProvider(b)).value;
   final rules = ref.watch(rulesProvider(b)).value;
+  final cycles = ref.watch(itemsProvider((b, 'cycle'))).value;
   final store = ref.watch(plansProvider);
   final alerts = ref.watch(alertsProvider);
+  for (final row in cycles ?? <Item>[]) {
+    final cycle = CardCycle.read(row.data);
+    if (cycle.remind) {
+      await alerts.card(b, cycle);
+    }
+  }
   for (final budget in budgets ?? <PlanBudget>[]) {
     if (budget.reached.isNotEmpty) {
       await store.notify(budget, (n) => alerts.threshold(budget.id, n));

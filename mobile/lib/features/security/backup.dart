@@ -1,5 +1,6 @@
 import 'dart:convert';
 import '../planning/domain/debt.dart';
+import '../planning/domain/wealth.dart';
 import 'dart:typed_data';
 import 'package:drift/drift.dart' show TableUpdate;
 import 'package:cryptography/cryptography.dart';
@@ -136,6 +137,10 @@ Future<void> restore(AppDatabase db, Snapshot data) => db.transaction(() async {
     switch (item['kind']) {
       case 'debt':
         Debt.read(payload);
+      case 'holding':
+        Holding.read(payload);
+      case 'cycle':
+        CardCycle.read(payload);
       default:
         throw const FormatException('Unsupported finance record.');
     }

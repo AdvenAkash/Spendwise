@@ -64,3 +64,6 @@ Goals record manual totals independently of transactions. Bills use the existing
 
 ## Phase 12A loans and IOUs
 Analytics → Plan & review → Loans tracks principal and manually entered interest for loans, lending and borrowing. Each recorded EMI advances the calendar one month from the original anchor, clamped for shorter months. A manual payment records progress independently of any bank transaction. Reviewers can undo the most recent payment.
+
+## Phase 12B financial position
+Worth uses signed account balances including credit cards once, adds the latest manual valuations and outstanding amounts lent and deducts outstanding loans and borrowing. The user should omit holdings already counted in account balances. Billing cycle estimates use a clamped closing day and a user-specified payment window. A permission-gated 9 am reminder schedules the next due date when the app opens. Record card payments as transfers.
