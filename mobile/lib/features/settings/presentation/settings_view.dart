@@ -12,7 +12,6 @@ import '../domain/settings.dart';
 import 'providers.dart';
 import 'reminders.dart';
 import 'profiles.dart';
-import '../../transactions/presentation/suggestions.dart';
 import 'personalization.dart';
 
 import 'package:go_router/go_router.dart';
@@ -153,7 +152,6 @@ class SettingsView extends ConsumerWidget {
                 onTap: () => context.push('/sync'),
               ),
               const ProfilesTile(),
-              const SuggestionsTile(),
               const PrivacyTile(),
               const UpdateTile(),
               const Divider(),

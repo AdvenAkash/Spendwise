@@ -45,7 +45,6 @@ Long-press the Android home screen and choose **Widgets → Spendwise**. Add **T
 | Review investments, card cycles and estimated net worth | Analytics → Plan & review → Worth |
 | Split an expense you paid or attach a receipt | Transaction actions → Split & receipt |
 | Switch between separate ledgers | Settings → Local profiles |
-| Review optional Android payment notifications | Settings → Payment suggestions |
 | Review spending patterns, daily allowance and projected monthly expenses | Analytics → Plan & review → Review |
 | Track savings manually without changing account balances | Analytics → Plan & review → Goals |
 | Check upcoming bills and subscription costs | Analytics → Plan & review → Bills |
@@ -60,7 +59,7 @@ Track loan principal and interest manually. Each payment advances one EMI. Recor
 
 To split an expense you paid, enter the other participants and tick each person as they repay you. Receipts support one JPEG, PNG or PDF up to 2 MiB per entry. Save a copy to open a PDF. These local details are included in the active ledger’s encrypted backup. Back up each profile separately. Anyone who unlocks the app can switch profiles.
 
-Payment suggestions are optional. Android notification access can expose private messages. Select only the supported payment apps you want to review. Matching English INR notifications are held temporarily in memory. Review the amount, account and category before saving. See [privacy details](PRIVACY.md).
+Spendwise can send expense and payment reminders. From v0.1.12 it no longer reads notifications from other apps. If Android blocked v0.1.11, keep Play Protect enabled and update directly from your installed version. Back up your ledger first and leave the existing app installed.
 
 ## Run on Android
 

@@ -30,6 +30,11 @@ try {
         ($manifest -match 'application-debuggable|application-testOnly')) {
         throw 'Check release package ID and debug flags'
     }
+    $xml = & "$tools/aapt.exe" dump xmltree $apk AndroidManifest.xml
+    if ($LASTEXITCODE -or !($xml -match 'android.permission.POST_NOTIFICATIONS') -or
+        ($xml -match 'BIND_NOTIFICATION_LISTENER_SERVICE|NotificationListenerService|android\.permission\.(READ|RECEIVE)_SMS')) {
+        throw 'Check notification permissions and services in the packaged Android manifest'
+    }
     $signature = & "$tools/apksigner.bat" verify --verbose --print-certs $apk
     if ($LASTEXITCODE -or ($signature -match 'CN=Android Debug') -or
         !($signature -match 'Verified using v[23] scheme .*: true')) {

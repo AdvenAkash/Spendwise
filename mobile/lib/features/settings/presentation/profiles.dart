@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../../core/database/cipher.dart' show ledgerVault;
 import '../../../app/app.dart';
 import '../../ledger/presentation/common.dart';
@@ -143,9 +142,6 @@ class _ProfilesPageState extends ConsumerState<_ProfilesPage> {
         final alerts = ref.read(alertsProvider);
         await alerts.initialized;
         await alerts.plugin.cancelAll();
-        await const MethodChannel(
-          'spendwise/payments',
-        ).invokeMethod<void>('clear');
         await DisplayPreferences.channel.invokeMethod<void>('summary', {
           'accent': ref.read(displayProvider).accent.banner,
         });
@@ -168,7 +164,7 @@ class _ProfilesPageState extends ConsumerState<_ProfilesPage> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Switching replaces scheduled reminders with those of the active profile and clears payment suggestions and source selections.',
+              'Switching replaces scheduled reminders with those of the active profile.',
             ),
             const SizedBox(height: 16),
             if (switching) const LinearProgressIndicator(),
