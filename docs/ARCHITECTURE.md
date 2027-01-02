@@ -61,3 +61,6 @@ Analytics opens Plan & review for all accounts in the active currency. Its perio
 Daily allowance divides the nonnegative remainder of the overall monthly budget by days left including today, rounding down in minor units. Category budgets may overlap the overall budget and are never added. The month-end estimate extrapolates spending recorded through today at the elapsed daily average, rounded to the nearest minor unit. It does not predict unrecorded bills.
 
 Goals record manual totals independently of transactions. Bills use the existing recurring entry confirmation flow. Projection windows start today and exclude the corresponding date one or twelve months ahead. Short months clamp to the last day. Only active, outstanding subscription expenses within the window and on or before the rule end date count. An overdue entry remains visible until confirmed. Advance reminders use the ledger time zone at 9 am and fall back to the due day when configured too late. Android delivery is inexact.
+
+## Phase 12A loans and IOUs
+Analytics → Plan & review → Loans tracks principal and manually entered interest for loans, lending and borrowing. Each recorded EMI advances the calendar one month from the original anchor, clamped for shorter months. A manual payment records progress independently of any bank transaction. Reviewers can undo the most recent payment.

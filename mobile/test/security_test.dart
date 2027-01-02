@@ -10,7 +10,7 @@ import 'package:spendwise/core/database/database.dart';
 import 'package:spendwise/features/security/backup.dart';
 
 void main() {
-  for (final version in [5, 6]) {
+  for (final version in [5, 6, 7]) {
     test(
       'restore a v$version encrypted backup with empty planning tables',
       () async {
@@ -19,9 +19,12 @@ void main() {
         addTearDown(source.close);
         addTearDown(target.close);
         final original = await snapshot(source);
-        final legacy = {...original}
-          ..remove('savings_goals')
-          ..remove('rule_details');
+        final legacy = {...original}..remove('finance_items');
+        if (version < 7) {
+          legacy
+            ..remove('savings_goals')
+            ..remove('rule_details');
+        }
         if (version == 5) {
           legacy
             ..remove('entry_templates')

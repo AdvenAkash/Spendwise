@@ -9,6 +9,7 @@ import '../domain/review.dart';
 import 'planning.dart';
 import 'providers.dart';
 import 'goals.dart';
+import 'debts.dart';
 
 class PlanReview extends ConsumerStatefulWidget {
   const PlanReview({super.key});
@@ -26,7 +27,7 @@ class _PlanReviewState extends ConsumerState<PlanReview> {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
+    length: 4,
     child: Scaffold(
       appBar: AppBar(
         title: const Text('Plan & review'),
@@ -35,6 +36,7 @@ class _PlanReviewState extends ConsumerState<PlanReview> {
             Tab(text: 'Review'),
             Tab(text: 'Goals'),
             Tab(text: 'Bills'),
+            Tab(text: 'Loans'),
           ],
         ),
       ),
@@ -65,7 +67,12 @@ class _PlanReviewState extends ConsumerState<PlanReview> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: TabBarView(
-                  children: [_Review(b, day), Goals(b), _Bills(b, day)],
+                  children: [
+                    _Review(b, day),
+                    Goals(b),
+                    _Bills(b, day),
+                    Debts(b),
+                  ],
                 ),
               ),
             );

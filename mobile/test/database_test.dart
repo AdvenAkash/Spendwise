@@ -33,7 +33,7 @@ void main() {
             .data
             .values
             .single,
-        7,
+        8,
       );
       expect(
         await reopened.customSelect('PRAGMA foreign_key_check').get(),

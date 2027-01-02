@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../planning/domain/debt.dart';
 import 'dart:typed_data';
 import 'package:drift/drift.dart' show TableUpdate;
 import 'package:cryptography/cryptography.dart';
@@ -21,6 +22,7 @@ const tables = [
   'entry_templates',
   'savings_goals',
   'rule_details',
+  'finance_items',
 ];
 typedef Snapshot = Map<String, List<Map<String, dynamic>>>;
 const maxBackupBytes = 32 * 1024 * 1024;
@@ -29,7 +31,7 @@ const _magic = 'SPENDWISE-1:';
 Future<({Uint8List bytes, String key})> seal(Snapshot data) async {
   final cipher = AesGcm.with256bits();
   final key = await cipher.newSecretKey();
-  final payload = utf8.encode(jsonEncode({'schema': 7, 'data': data}));
+  final payload = utf8.encode(jsonEncode({'schema': 8, 'data': data}));
   if (payload.length + 64 > maxBackupBytes) {
     throw const FormatException('Backup exceeds 32 MB.');
   }
@@ -63,13 +65,14 @@ Future<Snapshot> unseal((Uint8List, String) input) async {
     );
     final decoded = jsonDecode(utf8.decode(plain));
     final version = decoded['schema'];
-    if (version != 5 && version != 6 && version != 7) {
+    if (version is! int || version < 5 || version > 8) {
       throw const FormatException();
     }
     return {
       for (final name in tables)
         name:
-            version != 7 &&
+            version < 8 && name == 'finance_items' ||
+                version < 7 &&
                     (name == 'savings_goals' || name == 'rule_details') ||
                 version == 5 &&
                     (name == 'favourite_categories' ||
@@ -106,6 +109,7 @@ Future<void> restore(AppDatabase db, Snapshot data) => db.transaction(() async {
     'sync_state',
     'accounts',
     'transactions',
+    'finance_items',
     'savings_goals',
     'budgets',
     'recurring_rules',
@@ -126,6 +130,15 @@ Future<void> restore(AppDatabase db, Snapshot data) => db.transaction(() async {
     throw const FormatException(
       'Restore requires the original default categories.',
     );
+  }
+  for (final item in data['finance_items']!) {
+    final payload = jsonDecode(item['payload']) as Map<String, dynamic>;
+    switch (item['kind']) {
+      case 'debt':
+        Debt.read(payload);
+      default:
+        throw const FormatException('Unsupported finance record.');
+    }
   }
   for (final name in tables.reversed) {
     await db.customStatement('DELETE FROM $name');

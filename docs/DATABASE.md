@@ -49,3 +49,6 @@ Encrypted backups now include both tables. A v5 backup restores with empty short
 SQLite v7 adds savings_goals with a profile reference, currency, name, positive target, nonnegative saved total in minor units and optional civil deadline. A saved total may exceed the target. The optional rule_details row uses the recurring rule ID as its primary key, cascades on deletion and stores a display label, subscription flag and reminder lead of 0, 1, 3 or 7 days. Existing rules default to an empty label, ordinary recurrence and same-day reminders. Rule and detail edits commit together.
 
 The upgrade from v6 is additive. Earlier versions run their existing migrations first. Encrypted v7 snapshots include both tables. Versions 5 and 6 restore with empty planning tables and existing goals block restore into an occupied ledger. Older apps cannot restore v7 backups. Keep a pre-upgrade backup before testing.
+
+## Phase 12 encrypted finance records
+SQLite v8 adds finance_items, scoped by owner, currency and type. Each record holds one JSON document and a revision used to reject stale edits and deletes. Loan amounts and repayment components use integer minor units. The v8 encrypted backup includes these records, validates them during restoration and accepts v5 through v7 with no finance records. These local records stay outside the sync queue.

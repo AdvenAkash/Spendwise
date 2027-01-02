@@ -84,6 +84,37 @@ void main() {
     expect(find.textContaining('₹'), findsNothing);
     await finish(tester);
   });
+  testWidgets('loan tracker records and undoes repayment', (tester) async {
+    await start(tester, TestSettings());
+    Future<void> tap(String label) async {
+      final target = find.text(label).last;
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Analytics');
+    await tap('Plan & review');
+    await tap('Loans');
+    await tap('Add loan or IOU');
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'Bank');
+    await tester.enterText(fields.at(1), '100');
+    await tester.enterText(fields.at(2), '60');
+    await tap('First EMI · Choose date');
+    await tap('OK');
+    await tap('Save');
+    await tap('Record payment');
+    await tester.enterText(fields.last, '10');
+    await tap('Save');
+    expect(find.textContaining('To repay · ₹50.00'), findsOneWidget);
+    await tap('Payments (1)');
+    await tap('Undo last payment');
+    await tap('Undo');
+    expect(find.textContaining('To repay · ₹100.00'), findsOneWidget);
+    await finish(tester);
+  });
   testWidgets('compact plan review creates, updates and deletes a goal', (
     tester,
   ) async {

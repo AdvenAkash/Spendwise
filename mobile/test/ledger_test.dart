@@ -75,7 +75,7 @@ void main() {
       expect(masked.containsKey('expense'), isFalse);
     }
   });
-  for (final version in [1, 2, 3, 4, 5, 6]) {
+  for (final version in [1, 2, 3, 4, 5, 6, 7]) {
     test(
       'v$version upgrade keeps local owner, theme and account balances',
       () async {
@@ -113,8 +113,11 @@ void main() {
           );
           await repo.hide(true);
         }
-        await original.customStatement('DROP TABLE rule_details');
-        await original.customStatement('DROP TABLE savings_goals');
+        await original.customStatement('DROP TABLE finance_items');
+        if (version < 7) {
+          await original.customStatement('DROP TABLE rule_details');
+          await original.customStatement('DROP TABLE savings_goals');
+        }
         if (version < 6) {
           await original.customStatement('DROP TABLE entry_templates');
           await original.customStatement('DROP TABLE favourite_categories');

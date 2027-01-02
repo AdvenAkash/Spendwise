@@ -29,7 +29,17 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
+
+  Future<void> _financeSchema() =>
+      customStatement('''CREATE TABLE IF NOT EXISTS finance_items(
+ id TEXT PRIMARY KEY NOT NULL,
+ user_id TEXT NOT NULL REFERENCES profiles(id),
+ currency TEXT NOT NULL,
+ kind TEXT NOT NULL,
+ payload TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>0)
+ )''');
 
   Future<void> _planningSchema() async {
     await customStatement('''CREATE TABLE IF NOT EXISTS savings_goals(
@@ -128,10 +138,11 @@ class AppDatabase extends _$AppDatabase {
       await createSyncSchema(this);
       await _quickEntrySchema();
       await _planningSchema();
+      await _financeSchema();
       await customStatement('PRAGMA user_version=$schemaVersion');
     }),
     onUpgrade: (m, from, to) async {
-      if (from < 1 || from > 6 || to != 7) {
+      if (from < 1 || from > 7 || to != 8) {
         throw StateError('Unsupported database version');
       }
       await transaction(() async {
@@ -149,7 +160,8 @@ class AppDatabase extends _$AppDatabase {
         if (from < 4) await createSyncSchema(this);
         if (from < 5) await m.createTable(expenseReminders);
         if (from < 6) await _quickEntrySchema();
-        await _planningSchema();
+        if (from < 7) await _planningSchema();
+        await _financeSchema();
         await customStatement('PRAGMA user_version=$schemaVersion');
       });
     },
