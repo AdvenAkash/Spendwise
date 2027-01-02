@@ -9,6 +9,13 @@
         android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@drawable/spendwise">
+        <service android:name=".PaymentListener" android:exported="false"
+            android:label="Spendwise payment suggestions"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <receiver android:name=".SummaryWidget" android:exported="false" android:label="@string/summary_widget_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

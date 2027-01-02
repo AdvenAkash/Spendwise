@@ -25,8 +25,11 @@ Future<void> editEntry(
   Book b, {
   LedgerEntry? entry,
   bool duplicate = false,
+  LedgerEntry? suggestion,
+  VoidCallback? onSaved,
 }) async {
   final old = duplicate ? null : entry;
+  entry ??= suggestion;
   final accounts = {
     for (final a in b.accounts)
       if (!a.archived || a.id == old?.accountId || a.id == old?.destinationId)
@@ -45,7 +48,9 @@ Future<void> editEntry(
   var destination = entry?.destinationId;
   var kind = entry?.kind ?? EntryKind.expense;
   var category = entry?.categoryId ?? b.recentCategories[kind];
-  var when = b.local(old?.occurredAt ?? DateTime.now());
+  var when = b.local(
+    old?.occurredAt ?? suggestion?.occurredAt ?? DateTime.now(),
+  );
   var amount = entry == null
       ? ''
       : decimal(BigInt.from(entry.amount.minor), b.currency);
@@ -294,6 +299,7 @@ Future<void> editEntry(
               .toList(),
         ),
       );
+      onSaved?.call();
     },
     fullHeight: true,
   );

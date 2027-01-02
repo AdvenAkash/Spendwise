@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:drift/native.dart';
 import 'package:spendwise/core/database/database.dart';
 import 'dart:async';
+import 'package:flutter/services.dart' show MethodChannel;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +67,54 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('payment inbox requires review and dismiss never posts', (
+    tester,
+  ) async {
+    const channel = MethodChannel('spendwise/payments');
+    var dismissed = false;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      if (call.method == 'dismiss') {
+        dismissed = true;
+        return null;
+      }
+      return {
+        'access': true,
+        'sources': {'test': 'Example'},
+        'selected': ['test'],
+        'items': [
+          if (!dismissed)
+            {
+              'id': 'one',
+              'source': 'test',
+              'income': false,
+              'value': '12.50',
+              'time': 1234000,
+            },
+        ],
+      };
+    });
+    await start(tester, TestSettings());
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    final tile = find.text('Payment suggestions');
+    await tester.ensureVisible(tile);
+    await tester.pumpAndSettle();
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text('Paid · ₹12.50'), findsOneWidget);
+    final dismiss = find.byTooltip('Dismiss suggestion');
+    await tester.ensureVisible(dismiss);
+    await tester.pumpAndSettle();
+    await tester.tap(dismiss);
+    await tester.pump();
+    expect(dismissed, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Paid · ₹12.50'), findsNothing);
+    expect(find.textContaining('No recent matches'), findsOneWidget);
+    await finish(tester);
+  });
   testWidgets('hidden amounts also hide plans and spending patterns', (
     tester,
   ) async {

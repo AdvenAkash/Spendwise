@@ -140,6 +140,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        PaymentListener.bind(this, messenger)
         val display = getSharedPreferences("display", MODE_PRIVATE)
         MethodChannel(messenger, "spendwise/display").setMethodCallHandler { call, result ->
             when (call.method) {

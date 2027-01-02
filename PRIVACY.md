@@ -12,6 +12,10 @@ The privacy build uses SQLCipher for the local ledger. A randomly generated data
 
 App lock asks Android to verify your identity. Anyone authorized to unlock your device may also unlock Spendwise. Spendwise does not receive biometric templates or your device PIN. Screen protection reduces capture on supported devices. Notifications may appear on the lock screen.
 
+## Optional payment suggestions
+
+Notification detection starts off. Android notification access can expose the contents of other apps’ notifications. Spendwise filters by your selected payment app packages before reading message text. It looks for supported English INR payment patterns locally. It keeps up to 40 pending amounts, directions, source apps, timestamps and random identifiers in memory for review for up to 24 hours. Suggestions can be missed, incorrect or duplicated. Check each entry before saving it. Raw message text is never saved or sent. Saved transactions follow normal ledger rules. Deselect all sources to clear suggestions and revoke notification access in Android settings to stop delivery.
+
 ## Network requests
 
 On launch or resume, Spendwise checks public GitHub releases unless a successful check occurred in the last 24 hours. You can also check manually. GitHub and its delivery providers receive network metadata including your IP address. The update request contains no financial records or sign-in credentials. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).

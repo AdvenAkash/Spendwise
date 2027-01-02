@@ -67,3 +67,6 @@ Analytics → Plan & review → Loans tracks principal and manually entered inte
 
 ## Phase 12B financial position
 Worth uses signed account balances including credit cards once, adds the latest manual valuations and outstanding amounts lent and deducts outstanding loans and borrowing. The user should omit holdings already counted in account balances. Billing cycle estimates use a clamped closing day and a user-specified payment window. A permission-gated 9 am reminder schedules the next due date when the app opens. Record card payments as transfers.
+
+## Phase 12C payment suggestions
+An optional Android NotificationListenerService checks the selected package allowlist before examining text. A conservative English parser recognizes a single INR amount with an unambiguous direction. It suppresses sensitive and ambiguous patterns and repeated matches from one source within 90 seconds. Up to 40 candidates are held in memory and expire after 24 hours on access. The normal editor requires explicit Save. A ten-minute ledger search warns of possible duplicates. No SMS access, message logging, backup or network processing is used for suggestions.
