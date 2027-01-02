@@ -9,6 +9,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/app.dart';
+import 'package:spendwise/features/transactions/presentation/extras.dart';
+import 'package:spendwise/features/ledger/presentation/providers.dart'
+    show bookProvider, LedgerEntry, Money, EntryKind;
+
 import 'package:spendwise/features/transactions/presentation/history.dart';
 import 'package:spendwise/features/settings/domain/settings.dart';
 import 'package:spendwise/features/settings/presentation/providers.dart';
@@ -67,6 +71,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('split an expense and mark a share settled', (tester) async {
+    await start(tester, TestSettings());
+    final ctx = tester.element(find.text('Home').first);
+    final scope = ProviderScope.containerOf(ctx, listen: false);
+    final b = scope.read(bookProvider(null)).requireValue;
+    final e = LedgerEntry(
+      id: 'bill',
+      accountId: 'cash',
+      amount: Money(1001, b.currency),
+      kind: EntryKind.expense,
+      occurredAt: DateTime.now(),
+    );
+    Navigator.of(
+      ctx,
+      rootNavigator: true,
+    ).push(MaterialPageRoute<void>(builder: (_) => EntryExtras(b, e)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Split expense'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Sam');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Still owed to you · ₹5.00'), findsOneWidget);
+    await tester.tap(find.text('Sam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Still owed to you · ₹0.00'), findsOneWidget);
+    expect(find.text('Attach receipt'), findsOneWidget);
+    await finish(tester);
+  });
   testWidgets('payment inbox requires review and dismiss never posts', (
     tester,
   ) async {

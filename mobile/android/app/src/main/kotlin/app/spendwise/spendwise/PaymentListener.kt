@@ -62,6 +62,10 @@ class PaymentListener : NotificationListenerService() {
             MethodChannel(messenger, "spendwise/payments").setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "clear" -> {
+                            clear(ctx)
+                            result.success(null)
+                        }
                         "access" -> {
                             ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                             result.success(null)

@@ -41,6 +41,11 @@ Long-press the Android home screen and choose **Widgets → Spendwise**. Add **T
 | What you want to do | Where to go |
 | --- | --- |
 | Check balances and monthly cash flow | Home |
+| Track loan instalments, lending and borrowing | Analytics → Plan & review → Loans |
+| Review investments, card cycles and estimated net worth | Analytics → Plan & review → Worth |
+| Split an expense you paid or attach a receipt | Transaction actions → Split & receipt |
+| Switch between separate ledgers | Settings → Local profiles |
+| Review optional Android payment notifications | Settings → Payment suggestions |
 | Review spending patterns, daily allowance and projected monthly expenses | Analytics → Plan & review → Review |
 | Track savings manually without changing account balances | Analytics → Plan & review → Goals |
 | Check upcoming bills and subscription costs | Analytics → Plan & review → Bills |
@@ -48,6 +53,14 @@ Long-press the Android home screen and choose **Widgets → Spendwise**. Add **T
 | Set spending limits and review recurring items | Budgets and Recurring |
 | Preview a CSV import or share a CSV, Excel or PDF report | Settings → Reports & import |
 | Change the theme, hide balances or customize notifications | Settings |
+
+## Using the planning tools
+
+Track loan principal and interest manually. Each payment advances one EMI. Record cash movements separately and use a transfer for credit card payments. Update investment values by tapping the holding. Keep holdings and loan balances separate from assets and debts already counted in your accounts.
+
+To split an expense you paid, enter the other participants and tick each person as they repay you. Receipts support one JPEG, PNG or PDF up to 2 MiB per entry. Save a copy to open a PDF. These local details are included in the active ledger’s encrypted backup. Back up each profile separately. Anyone who unlocks the app can switch profiles.
+
+Payment suggestions are optional. Android notification access can expose private messages. Select only the supported payment apps you want to review. Matching English INR notifications are held temporarily in memory. Review the amount, account and category before saving. See [privacy details](PRIVACY.md).
 
 ## Run on Android
 

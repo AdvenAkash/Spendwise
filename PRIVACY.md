@@ -12,6 +12,12 @@ The privacy build uses SQLCipher for the local ledger. A randomly generated data
 
 App lock asks Android to verify your identity. Anyone authorized to unlock your device may also unlock Spendwise. Spendwise does not receive biometric templates or your device PIN. Screen protection reduces capture on supported devices. Notifications may appear on the lock screen.
 
+## Profiles and attachments
+
+Local profiles separate encrypted ledgers on the same device. They share app access, screen protection, appearance and launcher preferences. Anyone who unlocks Spendwise can switch ledgers. Back up each profile separately. Switching clears pending suggestions and payment app selections and replaces reminders for the active ledger.
+
+Manual investments, loans, billing details, split participants and attached receipts are local and included in encrypted backups. They are excluded from cloud sync. Removing an entry can retain attachments with its history for undo. Remove an attachment separately to discard it. Your original files and exported copies remain outside Spendwise. Android file providers and pickers may cache selected files.
+
 ## Optional payment suggestions
 
 Notification detection starts off. Android notification access can expose the contents of other apps’ notifications. Spendwise filters by your selected payment app packages before reading message text. It looks for supported English INR payment patterns locally. It keeps up to 40 pending amounts, directions, source apps, timestamps and random identifiers in memory for review for up to 24 hours. Suggestions can be missed, incorrect or duplicated. Check each entry before saving it. Raw message text is never saved or sent. Saved transactions follow normal ledger rules. Deselect all sources to clear suggestions and revoke notification access in Android settings to stop delivery.

@@ -7,7 +7,12 @@ import 'client.dart';
 import 'store.dart';
 
 final syncProvider = ChangeNotifierProvider(
-  (ref) => SyncController(SyncClient(SyncStore(ref.watch(databaseProvider)))),
+  (ref) => SyncController(
+    SyncClient(
+      SyncStore(ref.watch(databaseProvider)),
+      profile: ref.watch(activeLedger),
+    ),
+  ),
 );
 
 class SyncController extends ChangeNotifier with WidgetsBindingObserver {

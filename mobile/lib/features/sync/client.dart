@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'store.dart';
+import '../../core/database/cipher.dart' show ledgerVault;
 
 const endpoint = String.fromEnvironment(
   'SPENDWISE_API_URL',
@@ -22,10 +23,12 @@ bool get configured {
 }
 
 class SyncClient {
-  SyncClient(this.store, {this.vault = const FlutterSecureStorage()});
+  SyncClient(this.store, {this.vault = ledgerVault, this.profile = ''});
   final SyncStore store;
   final FlutterSecureStorage vault;
   static const key = 'spendwise.session';
+  final String profile;
+  String get sessionKey => profile.isEmpty ? key : '$key.$profile';
   late final http = Dio(
     BaseOptions(
       baseUrl: '$endpoint/',
@@ -42,7 +45,7 @@ class SyncClient {
     if (!configured) return;
     final state = await store.state();
     if (state == null) return;
-    final saved = await vault.read(key: key);
+    final saved = await vault.read(key: sessionKey);
     if (saved == null) return;
     final Json data = jsonDecode(saved);
     if (data['owner'] == state['owner'] && data['server'] == endpoint) {
@@ -51,7 +54,7 @@ class SyncClient {
   }
 
   Future<void> _save(Json data) async {
-    await vault.write(key: key, value: jsonEncode(data));
+    await vault.write(key: sessionKey, value: jsonEncode(data));
     _session = data;
   }
 
@@ -79,7 +82,7 @@ class SyncClient {
   Json get _refresh => {'refresh_token': _session!['refresh_token']};
   Future<void> disconnect() async {
     final data = _refresh;
-    await vault.delete(key: key);
+    await vault.delete(key: sessionKey);
     _session = null;
     try {
       await http.post('auth/logout', data: data);
@@ -109,7 +112,7 @@ class SyncClient {
       } on DioException catch (e) {
         if (e.response?.statusCode != 401) rethrow;
         _session = null;
-        await vault.delete(key: key);
+        await vault.delete(key: sessionKey);
         throw const FormatException(
           'Session expired. Sign in again to resume.',
         );

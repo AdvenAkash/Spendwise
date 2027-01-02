@@ -70,3 +70,8 @@ Worth uses signed account balances including credit cards once, adds the latest 
 
 ## Phase 12C payment suggestions
 An optional Android NotificationListenerService checks the selected package allowlist before examining text. A conservative English parser recognizes a single INR amount with an unambiguous direction. It suppresses sensitive and ambiguous patterns and repeated matches from one source within 90 seconds. Up to 40 candidates are held in memory and expire after 24 hours on access. The normal editor requires explicit Save. A ten-minute ledger search warns of possible duplicates. No SMS access, message logging, backup or network processing is used for suggestions.
+
+## Phase 12D profile and transaction boundaries
+A secure catalog maps local names to generated identifiers. The Personal profile retains the original database path, SQLCipher key and optional session slot. A change of active profile replaces the root Riverpod scope, clears payment suggestions and sources, cancels reminders and masks the launcher snapshot before the active ledger reloads. The profile boundary separates data for one device owner. All profiles share device authentication.
+
+Transaction actions open local receipt and equal-split details. The payer is the ledger owner. Remainder minor units are assigned to the payer then participants in input order. Settling a share tracks status only. A changed expense total requires explicit recalculation. Profiles, loan progress, notification suggestions, manual valuations, attachments and split details have no new cloud endpoints.

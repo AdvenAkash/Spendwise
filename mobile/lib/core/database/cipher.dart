@@ -3,14 +3,17 @@ import 'dart:math';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-Future<String> ledgerKey() async {
-  const storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(
-      resetOnError: false,
-      sharedPreferencesName: 'spendwise_ledger',
-    ),
-  );
-  const name = 'database_key_v1';
+// Android storage 10.0 caches the first preferences file opened by the engine.
+// The profile index and every database key must use the original file.
+const ledgerVault = FlutterSecureStorage(
+  aOptions: AndroidOptions(
+    resetOnError: false,
+    sharedPreferencesName: 'spendwise_ledger',
+  ),
+);
+Future<String> ledgerKey([String profile = '']) async {
+  const storage = ledgerVault;
+  final name = profile.isEmpty ? 'database_key_v1' : 'database_key_v1_$profile';
   final stored = await storage.read(key: name);
   if (stored != null) return stored;
   final random = Random.secure();

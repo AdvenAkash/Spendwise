@@ -4,8 +4,9 @@ import 'package:spendwise/core/database/database.dart';
 import '../data/local_settings.dart';
 import '../domain/settings.dart';
 
+final activeLedger = Provider((ref) => '');
 final databaseProvider = Provider((ref) {
-  final db = AppDatabase.local();
+  final db = AppDatabase.local(ref.watch(activeLedger));
   ref.onDispose(() => unawaited(db.close()));
   return db;
 });

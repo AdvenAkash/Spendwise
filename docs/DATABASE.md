@@ -52,3 +52,6 @@ The upgrade from v6 is additive. Earlier versions run their existing migrations 
 
 ## Phase 12 encrypted finance records
 SQLite v8 adds finance_items, scoped by owner, currency and type. Each record holds one JSON document and a revision used to reject stale edits and deletes. Loan amounts and repayment components use integer minor units. The v8 encrypted backup includes these records, validates them during restoration and accepts v5 through v7 with no finance records. These local records stay outside the sync queue.
+
+## Phase 12B–D records
+Within each encrypted ledger, finance_items stores card cycles by account, manually updated investment holdings, shared expense snapshots and receipts by transaction ID. Receipt contents are base64 inside the encrypted record with a 2 MiB input limit and a 17 MiB aggregate encoded limit. Portable backups are per active profile, capped at 32 MiB after JSON serialization. Soft deletion retains local details for undo. Exported receipt copies are unencrypted.

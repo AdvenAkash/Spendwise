@@ -15,11 +15,15 @@ part 'database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
-  factory AppDatabase.local() => AppDatabase(
+  factory AppDatabase.local([String profile = '']) => AppDatabase(
     LazyDatabase(() async {
       final directory = await getApplicationSupportDirectory();
-      final file = File('${directory.path}/spendwise.sqlite');
-      final key = await ledgerKey();
+      if (profile.isNotEmpty && !RegExp(r'^[a-f0-9-]{36}$').hasMatch(profile)) {
+        throw StateError('Invalid profile');
+      }
+      final suffix = profile.isEmpty ? '' : '-$profile';
+      final file = File('${directory.path}/spendwise$suffix.sqlite');
+      final key = await ledgerKey(profile);
       await Isolate.run(() => migrateLedger(file.path, key));
       return NativeDatabase.createInBackground(
         file,

@@ -37,8 +37,32 @@ class FinanceStore {
     String kind,
     Item? old,
     Map<String, dynamic>? data,
-  ) async {
+  ) => db.transaction(() async {
     final user = await owner;
+    if (kind.startsWith('receipt/') && data != null) {
+      final total = await db
+          .customSelect(
+            "SELECT COALESCE(SUM(length(payload)),0) AS size FROM finance_items WHERE kind LIKE 'receipt/%'",
+          )
+          .getSingle();
+      if (total.read<int>('size') + jsonEncode(data).length >
+          17 * 1024 * 1024) {
+        throw const FormatException(
+          'Receipt storage full. Save copies and remove older receipts first.',
+        );
+      }
+    }
+    if (old == null &&
+        (kind.startsWith('receipt/') ||
+            kind.startsWith('split/') ||
+            kind == 'cycle')) {
+      final rows = await list(b, kind);
+      if (rows.any(
+        (r) => kind != 'cycle' || r.data['account'] == data?['account'],
+      )) {
+        throw const FormatException('Already saved. Reopen this entry.');
+      }
+    }
     if (old == null) {
       if (data == null) throw const FormatException('Missing item.');
       await db.customStatement(
@@ -66,5 +90,5 @@ class FinanceStore {
         'This item changed. Reopen it and try again.',
       );
     }
-  }
+  });
 }

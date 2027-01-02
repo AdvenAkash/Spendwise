@@ -32,7 +32,7 @@ class Debt {
     if (payments.any(
           (p) => p.total <= 0 || p.interest < 0 || p.interest > p.total,
         ) ||
-        balance < 0) {
+        remaining.isNegative) {
       throw const FormatException('Check interest and remaining principal.');
     }
   }
@@ -41,8 +41,11 @@ class Debt {
   final int principal, emi;
   final DateTime? first;
   final List<Payment> payments;
-  int get balance =>
-      payments.fold(principal, (n, p) => n - (p.total - p.interest));
+  late final BigInt remaining = payments.fold(
+    BigInt.from(principal),
+    (n, p) => n - BigInt.from(p.total - p.interest),
+  );
+  int get balance => remaining.toInt();
   BigInt get interest =>
       payments.fold(BigInt.zero, (n, p) => n + BigInt.from(p.interest));
   DateTime? get due {

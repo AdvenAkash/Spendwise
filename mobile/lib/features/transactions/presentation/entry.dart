@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../ledger/presentation/common.dart';
 import '../../ledger/presentation/manage.dart';
 import 'quick_entry.dart';
+import 'extras.dart';
 
 class NewEntry extends ConsumerWidget {
   const NewEntry({super.key});
@@ -424,11 +425,22 @@ class EntryTile extends ConsumerWidget {
                       'Edit',
                       'Duplicate',
                       'Save as template',
+                      e.kind == EntryKind.expense
+                          ? 'Split & receipt'
+                          : 'Receipt',
                       'Delete',
                     ])
                       PopupMenuItem(value: label, child: Text(label)),
                   ],
                   onSelected: (action) async {
+                    if (action == 'Split & receipt' || action == 'Receipt') {
+                      await Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => EntryExtras(b, e),
+                        ),
+                      );
+                      return;
+                    }
                     if (action == 'Save as template') {
                       await saveAsTemplate(context, ledger, e);
                       return;
