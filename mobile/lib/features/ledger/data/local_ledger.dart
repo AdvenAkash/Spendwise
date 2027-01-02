@@ -100,12 +100,36 @@ class LocalLedger implements Ledger {
           if (!includePostings) {
             // Aggregate on the SQLite worker. Split positive 63-bit amounts into
             // two limbs so a small group of large values cannot overflow SUM.
-            // The first posting in each group preserves recent-entry ordering.
+            // Only the latest account and two category hints need recency.
+            // Indexed lookups avoid ranking and sorting the entire ledger.
+            const active = 'user_id=? AND currency=? AND deleted_at IS NULL';
+            const newest = 'ORDER BY created_at DESC, rowid DESC LIMIT 1';
+            final hints = await db
+                .customSelect(
+                  '''
+              SELECT
+                (SELECT account_id FROM transactions
+                  WHERE $active $newest) recent_account,
+                (SELECT category_id FROM transactions
+                  WHERE $active AND transaction_type='expense'
+                    AND category_id IS NOT NULL $newest) expense,
+                (SELECT category_id FROM transactions
+                  WHERE $active AND transaction_type='income'
+                    AND category_id IS NOT NULL $newest) income
+              ''',
+                  variables: [...scope, ...scope, ...scope],
+                )
+                .getSingle();
+            b.recentAccount = hints.readNullable<String>('recent_account');
+            for (final kind in [EntryKind.expense, EntryKind.income]) {
+              final category = hints.readNullable<String>(kind.name);
+              if (category != null) b.recentCategories[kind] = category;
+            }
             final totals = await db
                 .customSelect(
-                  '''WITH ranked AS (
+                  '''WITH scoped AS (
                 SELECT account_id, destination_account_id, category_id, transaction_type,
-                  amount_minor, row_number() OVER (ORDER BY created_at DESC, rowid DESC) AS recency,
+                  amount_minor,
                   CASE WHEN transaction_date >= ? AND transaction_date < ? THEN 1
                        WHEN transaction_date >= ? AND transaction_date < ? THEN 2
                        ELSE 0 END AS period
@@ -113,9 +137,8 @@ class LocalLedger implements Ledger {
               )
               SELECT account_id, destination_account_id, category_id, transaction_type, period,
                 SUM(amount_minor >> 32) AS upper_bits, SUM(amount_minor & 4294967295) AS lower_bits
-              FROM ranked
-              GROUP BY account_id, destination_account_id, category_id, transaction_type, period
-              ORDER BY MIN(recency)''',
+              FROM scoped
+              GROUP BY account_id, destination_account_id, category_id, transaction_type, period''',
                   variables: [
                     Variable.withInt(from),
                     Variable.withInt(to),
@@ -135,8 +158,6 @@ class LocalLedger implements Ledger {
                   (BigInt.from(row.read<int>('upper_bits')) << 32) +
                   BigInt.from(row.read<int>('lower_bits'));
               final period = row.read<int>('period');
-              b.recentAccount ??= source;
-              if (category != null) b.recentCategories[kind] ??= category;
               if (period == 2 && kind == EntryKind.expense) {
                 b.previousExpense += amount;
               }
@@ -250,8 +271,7 @@ class LocalLedger implements Ledger {
           """
 SELECT t.*, (SELECT group_concat(tag,',') FROM entry_tags g WHERE g.transaction_id=t.id) labels
 FROM preferences s JOIN profiles p ON p.id=s.profile_id JOIN transactions t ON t.user_id=p.id
-LEFT JOIN categories c ON c.id=t.category_id
-${searching ? 'JOIN accounts src ON src.id=t.account_id LEFT JOIN accounts dst ON dst.id=t.destination_account_id' : ''}
+${searching ? 'LEFT JOIN categories c ON c.id=t.category_id JOIN accounts src ON src.id=t.account_id LEFT JOIN accounts dst ON dst.id=t.destination_account_id' : ''}
 WHERE ${conditions.join(' AND ')}
 ORDER BY $sort,t.id LIMIT ?
 """,

@@ -55,3 +55,6 @@ SQLite v8 adds finance_items, scoped by owner, currency and type. Each record ho
 
 ## Phase 12B–D records
 Within each encrypted ledger, finance_items stores card cycles by account, manually updated investment holdings, shared expense snapshots and receipts by transaction ID. Receipt contents are base64 inside the encrypted record with a 2 MiB input limit and a 17 MiB aggregate encoded limit. Portable backups are per active profile, capped at 32 MiB after JSON serialization. Soft deletion retains local details for undo. Exported receipt copies are unencrypted.
+
+## Phase 12.1 derived indexes
+The logical schema and backup format remain at v8. Opening a ledger ensures ledger_recency on active transactions by owner, currency and creation time and finance_scope on finance records by owner, currency and kind. The first open of an existing database incurs index creation work.

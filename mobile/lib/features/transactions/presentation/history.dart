@@ -156,10 +156,16 @@ class _HistoryState extends ConsumerState<History> {
   Widget build(BuildContext context) => result(ref.watch(bookProvider(null)), (
     b,
   ) {
-    if (last?.currency != b.currency || last?.zone.name != b.zone.name) {
-      last = b;
+    final currencyChanged = last?.currency != b.currency;
+    if (currencyChanged) {
+      // Account IDs and decimal precision belong to the previous ledger.
+      account = low = high = '';
+      limit = 40;
+    }
+    if (currencyChanged || last?.zone.name != b.zone.name) {
       update(b);
     }
+    last = b;
     final provider = historyProvider(query);
     final page = ref.watch(provider);
     // Keep the mounted list and its ScrollPosition until the larger result
@@ -251,6 +257,7 @@ class _HistoryState extends ConsumerState<History> {
                 order,
                 range,
               )),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.only(bottom: 100),
               itemCount: rows.length,
               itemBuilder: (context, i) {

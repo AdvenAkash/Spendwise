@@ -78,7 +78,8 @@ class Alerts {
 
   Future<void> card(Book b, CardCycle cycle) async {
     await initialized;
-    final id = key('card-${cycle.account}');
+    final slot = 'card-${cycle.account}';
+    final id = key(slot);
     final now = tz.TZDateTime.now(b.zone);
     final day = calendar(isoDay(now));
     final due = cycle.nextDue(
@@ -87,8 +88,10 @@ class Alerts {
     final time = b.date(due.year, due.month, due.day, 9);
     if (!cycle.remind) {
       await plugin.cancel(id);
+      _scheduled.remove(slot);
       return;
     }
+    if (_scheduled[slot] == time.millisecondsSinceEpoch) return;
     await plugin.zonedSchedule(
       id,
       'Credit card reminder',
@@ -97,6 +100,7 @@ class Alerts {
       details,
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
     );
+    _scheduled[slot] = time.millisecondsSinceEpoch;
   }
 
   Future<void> schedule(Book b, Rule r) async {

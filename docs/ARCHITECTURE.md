@@ -75,3 +75,10 @@ The GitHub APK omits the Phase 12C notification reader and its platform channel.
 A secure catalog maps local names to generated identifiers. The Personal profile retains the original database path, SQLCipher key and optional session slot. A change of active profile replaces the root Riverpod scope, cancels reminders and masks the launcher snapshot before the active ledger reloads. The profile boundary separates data for one device owner. All profiles share device authentication.
 
 Transaction actions open local receipt and equal-split details. The payer is the ledger owner. Remainder minor units are assigned to the payer then participants in input order. Settling a share tracks status only. A changed expense total requires explicit recalculation. Profiles, loan progress, manual valuations, attachments and split details have no new cloud endpoints.
+
+## Phase 12.1 stabilization
+Home totals aggregate in SQLite using split integer sums. The latest account and most recent income and expense categories come from separate indexed lookups with a row ID tie breaker. Normal history skips search-only joins. Switching currency clears account and amount filters before parsing the new precision. Tab taps and swipes release input focus, and the editor handles its own keyboard insets while the underlying tab stays at full height.
+
+Profile switching opens the destination file and checks its preferences before touching device reminders or selecting it. A failed selection reconciles reminder schedules and the widget. The startup catalog and display preferences load concurrently. Existing encrypted ledgers with missing keys fail closed.
+
+Backup preview decrypts and validates a single profile using an in-memory database in a worker isolate. Restore uses batches of up to 250 rows per table within the existing transaction so a failed batch rolls back all changes.

@@ -11,11 +11,25 @@ const ledgerVault = FlutterSecureStorage(
     sharedPreferencesName: 'spendwise_ledger',
   ),
 );
-Future<String> ledgerKey([String profile = '']) async {
+Future<String> ledgerKey([String profile = '', File? existing]) async {
   const storage = ledgerVault;
   final name = profile.isEmpty ? 'database_key_v1' : 'database_key_v1_$profile';
   final stored = await storage.read(key: name);
   if (stored != null) return stored;
+  // Never replace a missing vault key for an existing encrypted ledger.
+  if (existing != null &&
+      await existing.exists() &&
+      await existing.length() > 0) {
+    final header = await existing.open();
+    try {
+      if (String.fromCharCodes(await header.read(16)) !=
+          'SQLite format 3\x00') {
+        throw StateError('Existing ledger key unavailable');
+      }
+    } finally {
+      await header.close();
+    }
+  }
   final random = Random.secure();
   final key = List.generate(
     32,

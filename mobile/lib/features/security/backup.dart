@@ -1,12 +1,19 @@
 import 'dart:convert';
-import '../planning/domain/debt.dart';
-import '../transactions/domain/extras.dart';
-import '../planning/domain/wealth.dart';
 import 'dart:typed_data';
-import 'package:drift/drift.dart' show TableUpdate;
+
 import 'package:cryptography/cryptography.dart';
+import 'package:drift/drift.dart' show TableUpdate;
+import 'package:drift/native.dart';
+import 'package:timezone/data/latest.dart' as zones;
+import 'package:timezone/timezone.dart' as tz;
+
 import '../../core/database/database.dart';
 import '../../core/database/defaults.dart';
+import '../../core/money.dart';
+import '../planning/domain/debt.dart';
+import '../planning/domain/wealth.dart';
+import '../settings/domain/expense_schedule.dart';
+import '../transactions/domain/extras.dart';
 
 const tables = [
   'profiles',
@@ -98,15 +105,47 @@ Future<Snapshot> snapshot(AppDatabase db) => db.transaction(
 );
 
 Future<void> validateSnapshot(Snapshot data, AppDatabase scratch) async {
-  if (data['profiles']!.length != 1 ||
-      data['preferences']!.length != 1 ||
-      data['privacy']!.length != 1) {
-    throw const FormatException('Invalid profile.');
-  }
   await restore(scratch, data);
 }
 
+// Decrypt and exercise the complete restore on a disposable database off the UI isolate.
+Future<Snapshot> previewBackup((Uint8List, String) input) async {
+  final data = await unseal(input);
+  zones.initializeTimeZones();
+  if (data['profiles']!.length != 1 ||
+      !tz.timeZoneDatabase.locations.containsKey(
+        data['profiles']!.single['timezone'],
+      )) {
+    throw const FormatException('Invalid backup profile or time zone.');
+  }
+  final scratch = AppDatabase(NativeDatabase.memory());
+  try {
+    await validateSnapshot(data, scratch);
+    return data;
+  } finally {
+    await scratch.close();
+  }
+}
+
 Future<void> restore(AppDatabase db, Snapshot data) => db.transaction(() async {
+  if (data['profiles']?.length != 1 ||
+      data['preferences']?.length != 1 ||
+      data['privacy']?.length != 1) {
+    throw const FormatException('Expected one profile in the backup.');
+  }
+  final owner = data['profiles']!.single;
+  if (owner['id'] != data['preferences']!.single['profile_id'] ||
+      owner['id'] != data['privacy']!.single['profile_id'] ||
+      !const ['en-IN', 'en-US', 'en-GB'].contains(owner['locale']) ||
+      !Currency.values.any((c) => c.code == owner['default_currency'])) {
+    throw const FormatException('Invalid profile settings.');
+  }
+  for (final row in data['expense_reminders']!) {
+    ExpenseSchedule(
+      row['enabled'] == 1,
+      (row['minutes'] as String).split(',').map(int.parse),
+    );
+  }
   for (final name in [
     'sync_state',
     'accounts',
@@ -159,11 +198,19 @@ Future<void> restore(AppDatabase db, Snapshot data) => db.transaction(() async {
         .toList();
     final sql =
         'INSERT INTO $name (${columns.join(",")}) VALUES (${List.filled(columns.length, "?").join(",")})';
-    for (final row in data[name]!) {
-      if (row.length != columns.length || !columns.every(row.containsKey)) {
-        throw const FormatException('Invalid backup columns.');
-      }
-      await db.customStatement(sql, [for (final c in columns) row[c]]);
+    final rows = data[name]!;
+    // Bound messages to the Drift worker and retain one outer rollback boundary.
+    for (var i = 0; i < rows.length; i += 250) {
+      final end = i + 250 < rows.length ? i + 250 : rows.length;
+      await db.batch((batch) {
+        for (var j = i; j < end; j++) {
+          final row = rows[j];
+          if (row.length != columns.length || !columns.every(row.containsKey)) {
+            throw const FormatException('Invalid backup columns.');
+          }
+          batch.customStatement(sql, [for (final c in columns) row[c]]);
+        }
+      });
     }
   }
   if ((await db.customSelect('PRAGMA foreign_key_check').get()).isNotEmpty) {

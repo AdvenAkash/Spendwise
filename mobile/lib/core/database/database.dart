@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
       }
       final suffix = profile.isEmpty ? '' : '-$profile';
       final file = File('${directory.path}/spendwise$suffix.sqlite');
-      final key = await ledgerKey(profile);
+      final key = await ledgerKey(profile, file);
       await Isolate.run(() => migrateLedger(file.path, key));
       return NativeDatabase.createInBackground(
         file,
@@ -169,6 +169,15 @@ class AppDatabase extends _$AppDatabase {
         await customStatement('PRAGMA user_version=$schemaVersion');
       });
     },
-    beforeOpen: (_) async => customStatement('PRAGMA foreign_keys = ON'),
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      // Derived indexes also apply to existing v8 ledgers without changing the backup format.
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS ledger_recency ON transactions(user_id,currency,created_at) WHERE deleted_at IS NULL',
+      );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS finance_scope ON finance_items(user_id,currency,kind)',
+      );
+    },
   );
 }

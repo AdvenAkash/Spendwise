@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../../core/database/cipher.dart' show ledgerVault;
 import '../../../app/app.dart';
+import '../../../core/database/database.dart' show AppDatabase;
+import '../../dashboard/presentation/summary_widget.dart';
+import 'reminders.dart' show expenseReminderMonitor, reminderStoreProvider;
 import '../../ledger/presentation/common.dart';
-import '../../planning/presentation/providers.dart' show alertsProvider;
+import '../../planning/presentation/providers.dart'
+    show alertsProvider, alertMonitor;
 import '../../sync/controller.dart';
 import '../domain/profiles.dart';
 import 'personalization.dart';
@@ -35,9 +39,11 @@ class _ProfileHostState extends State<ProfileHost> {
 
   Future<void> open() async {
     try {
-      final raw = await _storage.read(key: _key);
+      final (raw, prefs) = await (
+        _storage.read(key: _key),
+        DisplayPreferences.load(),
+      ).wait;
       final value = raw == null ? const Profiles() : Profiles.decode(raw);
-      final prefs = await DisplayPreferences.load();
       if (mounted) {
         setState(() {
           profiles = value;
@@ -138,14 +144,40 @@ class _ProfilesPageState extends ConsumerState<_ProfilesPage> {
         throw const FormatException('Wait for sync to finish.');
       }
       setState(() => switching = true);
+      var reschedule = false;
       try {
+        // A locked or damaged secondary file must not strand the user on restart.
+        final target = AppDatabase.local(id);
+        try {
+          await target.select(target.preferences).getSingle();
+        } catch (_) {
+          throw const FormatException(
+            'Could not open that profile. Your current ledger is still active.',
+          );
+        } finally {
+          await target.close();
+        }
+        if (!mounted) return;
         final alerts = ref.read(alertsProvider);
+        final accent = ref.read(displayProvider).accent.banner;
         await alerts.initialized;
+        if (!mounted) return;
+        reschedule = true;
         await alerts.plugin.cancelAll();
         await DisplayPreferences.channel.invokeMethod<void>('summary', {
-          'accent': ref.read(displayProvider).accent.banner,
+          'accent': accent,
         });
         await update(profiles.select(id));
+      } catch (_) {
+        // Reconcile all device side effects if saving the new selection failed.
+        if (mounted && reschedule) {
+          ref.invalidate(alertsProvider);
+          ref.invalidate(reminderStoreProvider);
+          ref.invalidate(expenseReminderMonitor);
+          ref.invalidate(alertMonitor);
+          ref.invalidate(summaryWidgetMonitor);
+        }
+        rethrow;
       } finally {
         if (mounted) {
           setState(() => switching = false);
@@ -153,44 +185,47 @@ class _ProfilesPageState extends ConsumerState<_ProfilesPage> {
       }
     }
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Local profiles')),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Text(
-              'Each profile has a separate ledger and backup. Anyone who unlocks Spendwise can switch profiles. Appearance and app lock are shared.',
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Switching replaces scheduled reminders with those of the active profile.',
-            ),
-            const SizedBox(height: 16),
-            if (switching) const LinearProgressIndicator(),
-            for (final pair in profiles.names.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                enabled: !switching,
-                title: Text(pair.value),
-                leading: Icon(
-                  pair.key == profiles.active
-                      ? Icons.check_circle
-                      : Icons.person_outline,
-                ),
-                trailing: IconButton(
-                  tooltip: 'Rename profile',
-                  onPressed: switching ? null : () => name(pair.key),
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-                onTap: () => attempt(context, () => select(pair.key)),
+    return PopScope(
+      canPop: !switching,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Local profiles')),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const Text(
+                'Each profile has a separate ledger and backup. Anyone who unlocks Spendwise can switch profiles. Appearance and app lock are shared.',
               ),
-            FilledButton.icon(
-              onPressed: switching ? null : () => name(),
-              icon: const Icon(Icons.add),
-              label: const Text('Add profile'),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Text(
+                'Switching replaces scheduled reminders with those of the active profile.',
+              ),
+              const SizedBox(height: 16),
+              if (switching) const LinearProgressIndicator(),
+              for (final pair in profiles.names.entries)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  enabled: !switching,
+                  title: Text(pair.value),
+                  leading: Icon(
+                    pair.key == profiles.active
+                        ? Icons.check_circle
+                        : Icons.person_outline,
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Rename profile',
+                    onPressed: switching ? null : () => name(pair.key),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                  onTap: () => attempt(context, () => select(pair.key)),
+                ),
+              FilledButton.icon(
+                onPressed: switching ? null : () => name(),
+                icon: const Icon(Icons.add),
+                label: const Text('Add profile'),
+              ),
+            ],
+          ),
         ),
       ),
     );

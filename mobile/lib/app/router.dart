@@ -30,6 +30,9 @@ final routerProvider = Provider((ref) {
               MediaQuery.textScalerOf(context).scale(12) > 14;
           return UpdateMonitor(
             child: Scaffold(
+              // Root editor sheets handle IME insets themselves. Keep the
+              // covered tab stable while the keyboard animates above it.
+              resizeToAvoidBottomInset: ModalRoute.isCurrentOf(context) ?? true,
               floatingActionButton: index < 2 ? const NewEntry() : null,
               body: SafeArea(child: _TabSwipe(shell: shell)),
               bottomNavigationBar: NavigationBar(
@@ -38,7 +41,11 @@ final routerProvider = Provider((ref) {
                     ? NavigationDestinationLabelBehavior.alwaysHide
                     : NavigationDestinationLabelBehavior.alwaysShow,
                 animationDuration: const Duration(milliseconds: 150),
-                onDestinationSelected: shell.goBranch,
+                onDestinationSelected: (next) {
+                  if (next == index) return;
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  shell.goBranch(next);
+                },
                 destinations: [
                   for (final tab in _tabs)
                     NavigationDestination(

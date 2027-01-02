@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:spendwise/app/app.dart';
 import 'package:spendwise/features/transactions/presentation/extras.dart';
 import 'package:spendwise/features/ledger/presentation/providers.dart'
-    show bookProvider, LedgerEntry, Money, EntryKind;
+    show bookProvider, ledgerProvider, Currency, LedgerEntry, Money, EntryKind;
 
 import 'package:spendwise/features/transactions/presentation/history.dart';
 import 'package:spendwise/features/settings/domain/settings.dart';
@@ -302,6 +302,42 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets(
+    'tab taps release search focus and currency changes clear amount filters',
+    (tester) async {
+      await start(tester, TestSettings());
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Home').first),
+        listen: false,
+      );
+      await tester.tap(find.text('Transactions').last);
+      await tester.pumpAndSettle();
+      await tester.showKeyboard(find.byType(TextField).first);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.text('Home').last);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.tap(find.text('Transactions').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Filter & sort'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Minimum amount'),
+        '12.50',
+      );
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Clear filters'), findsOneWidget);
+      await container
+          .read(ledgerProvider)
+          .preferences(Currency.jpy, 'en-IN', 'Asia/Kolkata');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Clear filters'), findsNothing);
+      await finish(tester);
+    },
+  );
   testWidgets('swipe left through tabs and right back without wrapping', (
     tester,
   ) async {

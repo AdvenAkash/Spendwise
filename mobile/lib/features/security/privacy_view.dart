@@ -1,11 +1,10 @@
-import 'package:drift/native.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/database/database.dart';
 import '../settings/presentation/providers.dart';
+import '../settings/presentation/profiles.dart' show profileList;
 import 'backup.dart';
 
 class PrivacyTile extends StatelessWidget {
@@ -158,24 +157,20 @@ class _PrivacyState extends ConsumerState<_Privacy> {
       ),
     );
     if (proceed != true || !mounted) return;
-    final data = await compute(unseal, (await file.readAsBytes(), key));
-    final scratch = AppDatabase(NativeDatabase.memory());
-    try {
-      await validateSnapshot(data, scratch);
-    } finally {
-      await scratch.close();
-    }
+    final data = await compute(previewBackup, (await file.readAsBytes(), key));
     if (!mounted) return;
     final count = data['transactions']!
         .where((r) => r['deleted_at'] == null)
         .length;
+    final profiles = ref.read(profileList);
+    final name = profiles.names[profiles.active]!;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
         title: const Text('Restore this backup?'),
         content: Text(
-          '${data["accounts"]!.length} accounts · $count transactions · ${data["budgets"]!.length} budgets · ${data["recurring_rules"]!.length} recurring rules.\n\nRestoring replaces default categories, preferences and reminder settings. Only empty, unlinked ledgers can be restored.',
+          'Destination profile · $name\n\n${data["accounts"]!.length} accounts · $count transactions · ${data["budgets"]!.length} budgets · ${data["recurring_rules"]!.length} recurring rules.\n\nRestoring replaces default categories, preferences and reminder settings. Only empty, unlinked ledgers can be restored.',
         ),
         actions: [
           TextButton(
@@ -234,8 +229,8 @@ class _PrivacyState extends ConsumerState<_Privacy> {
             title: const Text('Restore backup'),
             onTap: busy ? null : () => run(recover),
           ),
-          const Text(
-            'Backups include transactions, accounts, categories, tags, budgets, recurring rules and preferences. They exclude sign-in credentials. Reports and CSV exports are unencrypted.',
+          Text(
+            'Backups cover only ${ref.watch(profileList.select((p) => p.names[p.active]))}. They include ledger entries, preferences, plans, loans, investments, splits and receipts. Back up each profile separately. Sign-in credentials are excluded. Reports and CSV exports are unencrypted.',
           ),
           const Divider(),
           ExpansionTile(
